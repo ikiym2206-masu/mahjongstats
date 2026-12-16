@@ -808,7 +808,7 @@
   .pd-ai ul{margin:0; padding:0; list-style:none; font-size:13px; line-height:1.75; color:var(--ink);}
   .pd-ai b{color:var(--green);}
   .pd-rows{display:flex; flex-direction:column; gap:10px;}
-  .pd-row{display:grid; grid-template-columns:40px minmax(190px,290px) minmax(0,1fr) 64px; grid-template-areas:"rk who bar exp"; align-items:center; gap:12px;}
+  .pd-row{display:grid; grid-template-columns:40px minmax(190px,290px) minmax(0,1fr) 110px; grid-template-areas:"rk who bar exp"; align-items:center; gap:12px;}
   .pd-rank{grid-area:rk; justify-self:center; white-space:nowrap; padding:3px 8px; border-radius:6px; font-size:16px; font-weight:700; color:var(--ink-sub); background:var(--recess); font-variant-numeric:tabular-nums;}
   .pd-rank small{font-size:10px; margin-left:1px;}
   .pd-rank.r1{color:#3d2a06; background:linear-gradient(180deg,#e8c063,#b8892f); box-shadow:0 2px 0 #7a5410;}
@@ -844,9 +844,16 @@
   .dr-items li:first-child b{background:linear-gradient(180deg,#d8ab4c,#a87c2c);}
   .dr-items li:last-child b{background:#6a4f93;}
   @media (max-width:600px){ .dr-head{font-size:20px;} .dr-review{padding:14px 14px 10px;} }
+  .pd-bars{grid-area:bar; display:flex; flex-direction:column; gap:5px; min-width:0;}
+  .pd-range{position:relative; height:10px;}
+  .pd-range::before{content:""; position:absolute; left:0; right:0; top:4.5px; height:1px; background:var(--rule-strong);}
+  .pd-range-zero{position:absolute; top:0; bottom:0; width:1.5px; margin-left:-.75px; background:var(--ink-sub); opacity:.6;}
+  .pd-range-band{position:absolute; top:2px; height:6px; border-radius:3px; background:rgba(20,107,76,.35);}
+  .pd-range-mean{position:absolute; top:0; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:var(--green); box-shadow:0 0 0 2px #fbf8ef;}
+  .pd-exp.pd-pos small, .pd-exp.pd-neg small{color:var(--ink-sub); font-weight:500;}
   .pd-type{flex:none; padding:1px 7px; border-radius:4px; font-size:10.5px; font-weight:700; letter-spacing:.02em; color:#8a6114; background:rgba(201,154,62,.16); box-shadow:inset 0 0 0 1px rgba(201,154,62,.4); white-space:nowrap;}
   .pd-who{grid-area:who; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:14.5px; font-weight:700; letter-spacing:.04em; min-width:0;}
-  .pd-probbar{grid-area:bar; display:flex; height:26px; border-radius:7px; overflow:hidden; box-shadow:inset 0 0 0 1px var(--rule);}
+  .pd-probbar{display:flex; height:26px; border-radius:7px; overflow:hidden; box-shadow:inset 0 0 0 1px var(--rule);}
   .pd-probbar span{display:grid; place-items:center; min-width:0; overflow:hidden; white-space:nowrap; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums;}
   .pd-p1{background:#146b4c; color:#fff;} .pd-p2{background:#8dbfa6; color:#0d3424;} .pd-p3{background:#e3dac2; color:#5d5747;} .pd-p4{background:#c9665d; color:#fff;}
   .pd-exp{grid-area:exp; text-align:right; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1;}
@@ -881,7 +888,7 @@
   .pd-mx-name{display:inline-flex; align-items:center; gap:7px;}
   .card .pd-sum td:not(.col-name), .card .pd-sum th:not(.col-name){text-align:right;}
   @media (max-width:600px){
-    .pd-row{grid-template-columns:36px minmax(0,1fr) 60px; grid-template-areas:"rk who exp" "bar bar bar"; row-gap:6px;}
+    .pd-row{grid-template-columns:36px minmax(0,1fr) 96px; grid-template-areas:"rk who exp" "bar bar bar"; row-gap:6px;}
     .pd-win-name{font-size:25px;} .pd-win-prob b{font-size:28px;}
     .pd-verdict{gap:12px;}
     .pd-rank{font-size:14px; padding:3px 6px;}
@@ -3298,6 +3305,9 @@ const PREDICT_SHRINK_COMPAT = 10; // 相性：同卓回数が少ないときの�
 const PREDICT_FORM_W = 0.5;       // 調子の効かせ具合
 const PREDICT_COMPAT_W = 1.0;     // 相性の効かせ具合（麻雀は相性が大きいので強め）
 const PREDICT_SIMS = 20000;       // シミュレーション回数
+const PREDICT_GAMES = 10;         // 予想する対戦数（◯戦打ったときの合計スコアのランキングを予想する）
+const PREDICT_TEN_SIMS = 10000;   // 「◯戦」を何セット繰り返すか
+const PREDICT_SHRINK_RANKPT = 5;  // 着順ごとの平均ptを、全体の平均へ寄せる強さ（その着順の回数が少ない人ほど寄せる）
 const PREDICT_FORM_TH = 10;       // 好調／不調の目安（直近の平均ptと通算の平均ptの差）
 const PREDICT_COMPAT_MIN = 3;     // 見立てコメントで相性に触れる最低同卓回数
 const PREDICT_HIST_W = 0.8;       // 着順の確率に混ぜる「実績の着順分布」の割合（残りはシミュレーション）
@@ -3407,6 +3417,46 @@ function computePrediction(names){
     M.forEach(row=>{ const r = row.reduce((a,x)=>a+x,0); for(let k=0;k<4;k++) row[k] /= r; });
   }
   P.forEach((p,i)=>{ p.prob = M[i]; p.expRank = p.prob.reduce((a,q,k)=>a+q*(k+1),0); });
+  // ---- 10戦のスコアランキング ----
+  // (1) 1半荘の着順の組み合わせ（4人の並び24通り）の出やすさを、上の1〜4着の確率にぴったり合うよう求める（反復比例調整）
+  const perms = []; (function gen(a, rest){ if(!rest.length){ perms.push(a); return; } rest.forEach((x,i)=>gen(a.concat([x]), rest.filter((_,j)=>j!==i))); })([], [0,1,2,3]);
+  // perms[k][i]＝i番目の人の着順（0〜3）
+  let wgt = perms.map(()=>1/perms.length);
+  for(let it=0; it<300; it++){
+    for(let i=0;i<4;i++) for(let r=0;r<4;r++){
+      let cur = 0; perms.forEach((pm,k)=>{ if(pm[i]===r) cur += wgt[k]; });
+      if(cur>0){ const f = M[i][r]/cur; perms.forEach((pm,k)=>{ if(pm[i]===r) wgt[k] *= f; }); }
+    }
+  }
+  const wsum = wgt.reduce((a,x)=>a+x,0); const cum = []; wgt.reduce((a,x,k)=>(cum[k]=a+x/wsum), 0);
+  // (2) 着順ごとの獲得pt：期間内の全員の着順別の平均・標準偏差と、各自の着順別平均（回数が少ないほど全体へ寄せる）
+  const byRank = [[],[],[],[]], mine = P.map(()=>[[],[],[],[]]);
+  h.tables.forEach(t=>t.names.forEach((n,i)=>{ const r = t.ranks[i], pt = Number(t.pts[i]); if(!r || !isFinite(pt) || t.pts[i]===null) return;
+    byRank[r-1].push(pt); const k = names.indexOf(n); if(k>=0) mine[k][r-1].push(pt); }));
+  const gMean = byRank.map(a=>a.length ? a.reduce((x,y)=>x+y,0)/a.length : [50,10,-10,-50][byRank.indexOf(a)]);
+  const gSd = byRank.map((a,r)=>a.length>1 ? Math.sqrt(a.reduce((x,y)=>x+(y-gMean[r])*(y-gMean[r]),0)/a.length) : 15);
+  P.forEach((p,i)=>{ p.rankPt = mine[i].map((a,r)=>(a.reduce((x,y)=>x+y,0) + PREDICT_SHRINK_RANKPT*gMean[r])/(a.length + PREDICT_SHRINK_RANKPT)); });
+  // (3) 10戦を繰り返し、合計ptの順位を数える
+  const rng2 = mulberry32(hashStr(names.join("|") + "|ten|" + h.tables.length));
+  const gauss = ()=>{ const u = 1-rng2(), v2 = rng2(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v2); };
+  const tenCnt = P.map(()=>[0,0,0,0]), totals = P.map(()=>[]), tot = [0,0,0,0];
+  for(let s=0;s<PREDICT_TEN_SIMS;s++){
+    tot.fill(0);
+    for(let g=0; g<PREDICT_GAMES; g++){
+      const u = rng2(); let k = cum.findIndex(c=>u<=c); if(k<0) k = perms.length-1;
+      const pm = perms[k];
+      // 1半荘の4人のptは合計0になるよう、平均を引いてそろえる
+      const g4 = pm.map((r,i)=>P[i].rankPt[r] + gSd[r]*gauss()), c4 = (g4[0]+g4[1]+g4[2]+g4[3])/4;
+      for(let i=0;i<4;i++) tot[i] += g4[i]-c4;
+    }
+    for(let i=0;i<4;i++){ totals[i].push(tot[i]); let r = 0; for(let j=0;j<4;j++) if(tot[j]>tot[i]) r++; tenCnt[i][r]++; }
+  }
+  P.forEach((p,i)=>{
+    p.tenProb = tenCnt[i].map(c=>c/PREDICT_TEN_SIMS);
+    const a = totals[i].slice().sort((x,y)=>x-y);
+    p.tenMean = a.reduce((x,y)=>x+y,0)/a.length; p.tenLo = a[Math.floor(a.length*0.1)]; p.tenHi = a[Math.floor(a.length*0.9)];
+    p.tenExpRank = p.tenProb.reduce((x,q,k)=>x+q*(k+1),0);
+  });
   // 放銃の相性（⑤放銃マトリクスと同じ集計）：行の人が列の人に放銃した回数と、2人が同卓した局数
   const hm = computeHoujuuMatrix(), hco = computeHoujuuCoKyoku(new Set(names));
   const hj = names.map(a=>names.map(b=>{ if(a===b) return null; const c = hm.get(a+"\t"+b)||0, k = hco.pair.get(a+"\t"+b)||0; return {count:c, kyoku:k, rate:k?c/k:0}; }));
@@ -3509,10 +3559,10 @@ function predictDefaultTargets(stats){
 }
 // AIの見立て：計算結果を短い文章にする（ルールベース）
 function predictComments(res){
-  const ps = res.players.slice().sort((a,b)=>b.prob[0]-a.prob[0] || a.expRank-b.expRank); // 「誰が勝つか」なのでトップ確率の順
+  const ps = res.players.slice().sort((a,b)=>b.tenMean-a.tenMean); // 10戦の予想スコア順
   const w = ps[0], second = ps[1];
   const avg = k => res.players.reduce((a,p)=>a+p[k],0)/res.players.length;
-  const gap = w.prob[0]-second.prob[0];
+  const gap = w.tenProb[0]-second.tenProb[0];
   const lines = [];
   const reasons = [
     {v:w.base-avg("base"), t:`通算${fmtPt(w.mean)}pt／半荘の地力`},
@@ -3520,8 +3570,10 @@ function predictComments(res){
     {v:w.compat-avg("compat"), t:`この3人との相性の良さ`},
     {v:Math.max(0, w.spreadTaken||0)*50, t:`大きく振れる攻めの打ち筋`},
   ].filter(r=>r.v>0.3).sort((a,b)=>b.v-a.v);
-  lines.push(`トップ予想は<b>${escapeHtml(w.name)}</b>（${fmtPct(w.prob[0])}）。${reasons.length ? `決め手は${reasons[0].t}。` : ""}`);
-  lines.push(gap < 0.03 ? `${escapeHtml(second.name)}（${fmtPct(second.prob[0])}）との差はわずかで、混戦の予想。` : `対抗は${escapeHtml(second.name)}（${fmtPct(second.prob[0])}）。`);
+  lines.push(`${PREDICT_GAMES}戦後の首位予想は<b>${escapeHtml(w.name)}</b>（予想${fmtPt(w.tenMean)}pt、首位の確率${fmtPct(w.tenProb[0])}）。${reasons.length ? `決め手は${reasons[0].t}。` : ""}`);
+  lines.push(gap < 0.05 ? `${escapeHtml(second.name)}（予想${fmtPt(second.tenMean)}pt）との差はわずかで、首位争いは混戦。` : `追うのは${escapeHtml(second.name)}（予想${fmtPt(second.tenMean)}pt）。`);
+  const ls = ps[ps.length-1];
+  lines.push(`ブレ幅を考えると、${escapeHtml(ls.name)}でも${PREDICT_GAMES}戦で${fmtPt(ls.tenHi)}ptまで伸びる可能性あり。逆転の芽は十分。`);
   const hot = res.players.filter(p=>p!==w && p.rn>=3 && p.formRaw>=PREDICT_FORM_TH).sort((a,b)=>b.formRaw-a.formRaw)[0];
   if(hot) lines.push(`${escapeHtml(hot.name)}は直近${hot.rn}半荘で平均${fmtPt(hot.rmean)}ptと好調。`);
   const cold = res.players.filter(p=>p.rn>=3 && p.formRaw<=-PREDICT_FORM_TH).sort((a,b)=>a.formRaw-b.formRaw)[0];
@@ -3545,7 +3597,7 @@ function predictComments(res){
   const roled = res.players.filter(p=>p.role);
   if(roled.length) lines.push(`今日のキャラは、${roled.map(p=>`${escapeHtml(p.name)}＝${p.role.name}`).join("、")}。`);
   lines.push(res.fourCount ? `この4人がそろった対局は${res.fourCount}半荘。` : `この4人がそろった対局はまだありません。`);
-  return {lines, verdict: gap>=0.08 ? "本命" : gap>=0.03 ? "やや優勢" : "混戦"};
+  return {lines, verdict: gap>=0.15 ? "本命" : gap>=0.05 ? "やや優勢" : "混戦"};
 }
 function predictDivBar(v, scale){
   const w = Math.min(50, Math.abs(v)/scale*50);
@@ -3573,29 +3625,34 @@ function renderPredictSection(stats){
 
   const res = computePrediction(targets);
   const P = res.players;
-  const order = P.slice().sort((a,b)=>b.prob[0]-a.prob[0] || a.expRank-b.expRank); // 予想の順位＝トップ確率の順
+  const order = P.slice().sort((a,b)=>b.tenMean-a.tenMean); // 予想の順位＝10戦の予想スコア順
   const w = order[0];
   const cm = predictComments(res);
   const probRow = (p,i)=>{
-    const segs = p.prob.map((q,k)=>`<span class="pd-p${k+1}" style="width:${(q*100).toFixed(2)}%;" title="${k+1}着 ${fmtPct(q)}">${q>=0.13?`${Math.round(q*100)}%`:""}</span>`).join("");
+    const segs = p.tenProb.map((q,k)=>`<span class="pd-p${k+1}" style="width:${(q*100).toFixed(2)}%;" title="${PREDICT_GAMES}戦後${k+1}位 ${fmtPct(q)}">${q>=0.13?`${Math.round(q*100)}%`:""}</span>`).join("");
+    const L = x=>((x-rMin)/(rMax-rMin)*100).toFixed(1);
     return `<div class="pd-row">
       <div class="pd-rank ${i===0?'r1':''}">${i+1}<small>位</small></div>
       <div class="pd-who">${myTile(p.name,"sm")}<span>${escapeHtml(p.name)}</span>${p.role ? `<span class="pd-type" title="${escapeAttr(p.role.desc)}">${escapeHtml(p.role.name)}</span>` : ""}${p.style && (p.style.type==="攻撃型"||p.style.type==="守備型") ? `<span class="pd-style ${p.style.type==="攻撃型"?"atk":"dfn"}">${p.style.type}</span>` : ""}</div>
-      <div class="pd-probbar" role="img" aria-label="${escapeAttr(p.name)}の着順確率 ${p.prob.map((q,k)=>`${k+1}着${fmtPct(q)}`).join(" ")}">${segs}</div>
-      <div class="pd-exp">${p.expRank.toFixed(2)}<small>期待順位</small></div>
+      <div class="pd-bars">
+        <div class="pd-probbar" role="img" aria-label="${escapeAttr(p.name)}の${PREDICT_GAMES}戦後の順位の確率 ${p.tenProb.map((q,k)=>`${k+1}位${fmtPct(q)}`).join(" ")}">${segs}</div>
+        <div class="pd-range" title="${PREDICT_GAMES}戦の合計：だいたい${fmtPt(p.tenLo)}〜${fmtPt(p.tenHi)}pt（8割の範囲）"><span class="pd-range-zero" style="left:${L(0)}%"></span><span class="pd-range-band" style="left:${L(p.tenLo)}%; width:${(L(p.tenHi)-L(p.tenLo)).toFixed(1)}%"></span><span class="pd-range-mean" style="left:${L(p.tenMean)}%"></span></div>
+      </div>
+      <div class="pd-exp ${p.tenMean>=0?'pd-pos':'pd-neg'}">${fmtPt(p.tenMean)}<small>${fmtPt(p.tenLo)}〜${fmtPt(p.tenHi)}</small></div>
     </div>`;
   };
+  const rMin = Math.min(0, ...P.map(p=>p.tenLo))-10, rMax = Math.max(0, ...P.map(p=>p.tenHi))+10;
   const result = `
-    <div class="hero-head">予想<small>選んだ4人で打ったら、誰が勝つか</small></div>
+    <div class="hero-head">予想<small>この4人で${PREDICT_GAMES}戦打ったときのスコアランキング</small></div>
     <div class="card pd-result">
       <div class="pd-verdict">
         ${myTile(w.name,"lg")}
-        <div><div class="pd-crown">予想トップ</div><div class="pd-win-name">${escapeHtml(w.name)}</div><span class="pd-tag">${cm.verdict}</span></div>
-        <div class="pd-win-prob"><b data-countup="${w.prob[0]*100}" data-dec="1" data-suffix="%">${fmtPct(w.prob[0])}</b><small>トップ確率</small></div>
+        <div><div class="pd-crown">${PREDICT_GAMES}戦後の首位予想</div><div class="pd-win-name">${escapeHtml(w.name)}</div><span class="pd-tag">${cm.verdict}</span></div>
+        <div class="pd-win-prob"><b data-countup="${w.tenMean}" data-dec="1" data-sign="1">${fmtPt(w.tenMean)}</b><small>予想スコア（pt）・首位の確率${fmtPct(w.tenProb[0])}</small></div>
       </div>
       <div class="pd-ai"><span class="pd-ai-label">AIの見立て</span><ul>${cm.lines.map(l=>`<li>${l}</li>`).join("")}</ul></div>
       <div class="pd-rows">${order.map(probRow).join("")}</div>
-      <div class="pd-legend"><span><i class="pd-p1"></i>1着</span><span><i class="pd-p2"></i>2着</span><span><i class="pd-p3"></i>3着</span><span><i class="pd-p4"></i>4着</span><span>の確率（左から）</span></div>
+      <div class="pd-legend"><span>上の帯＝${PREDICT_GAMES}戦後の</span><span><i class="pd-p1"></i>1位</span><span><i class="pd-p2"></i>2位</span><span><i class="pd-p3"></i>3位</span><span><i class="pd-p4"></i>4位</span><span>の確率。下の線＝合計スコアの8割が収まる範囲（縦線＝0pt、丸＝予想）</span></div>
     </div>`;
 
   // 実績の地力
@@ -3662,7 +3719,7 @@ function renderPredictSection(stats){
     scene("東場", "OPENING", sceneEast, "開局から先制パンチ", sceneEast ? `東場の和了率${fmtPct0(sceneEast.feat.east)}` : ""),
     scene("親番", "DEALER", sceneOya, "親番で連荘を積み上げる", sceneOya ? `連荘率${fmtPct0(sceneOya.feat.renchan)}` : ""),
     scene("南場", "COMEBACK", sceneSouth, sceneSouth && sceneSouth.feat.south>=sceneSouth.feat.east ? "南場で一気に追い上げる" : "南場も手堅くまとめる", sceneSouth ? `南場の和了率${fmtPct0(sceneSouth.feat.south)}（東場${fmtPct0(sceneSouth.feat.east)}）` : ""),
-    scene("オーラス", "FINALE", w, "最後に笑うのは", `トップ確率${fmtPct(w.prob[0])}`),
+    scene("最終戦", "FINALE", w, `${PREDICT_GAMES}戦を終えて笑うのは`, `予想${fmtPt(w.tenMean)}pt・首位の確率${fmtPct(w.tenProb[0])}`),
   ].join("");
   const tenkai = scenes ? `
     <div class="hero-head">展開予想<small>この半荘、こう動く</small></div>
@@ -3684,15 +3741,15 @@ function renderPredictSection(stats){
   // 予想の内訳
   const sumRows = order.map(p=>`<tr><td class="col-name"><span class="pd-mx-name">${myTile(p.name,"xs")}${escapeHtml(p.name)}</span></td>
     <td>${fmtPt(p.base)}</td><td>${fmtPt(p.form)}</td><td>${fmtPt(p.compat)}</td><td><b>${fmtPt(p.score)}</b></td><td>±${Math.round(p.sigma)}</td>
-    ${p.prob.map(q=>`<td>${fmtPct(q)}</td>`).join("")}</tr>`).join("");
+    ${p.prob.map(q=>`<td>${fmtPct(q)}</td>`).join("")}<td><b>${fmtPt(p.tenMean)}</b></td></tr>`).join("");
   const summary = `
     <div class="card">
-      <div class="card-title" style="margin-top:0;">予想の内訳<small>単位：pt／半荘</small></div>
+      <div class="card-title" style="margin-top:0;">予想の内訳<small>地力〜予想値は pt／半荘、1着〜4着は1半荘あたりの確率</small></div>
       <div class="table-scroll"><table class="stat-mini-table pd-mx pd-sum">
-        <tr><th class="col-name">選手</th><th>地力</th><th>調子</th><th>相性</th><th>予想値</th><th>ブレ幅</th><th>1着</th><th>2着</th><th>3着</th><th>4着</th></tr>
+        <tr><th class="col-name">選手</th><th>地力</th><th>調子</th><th>相性</th><th>予想値</th><th>ブレ幅</th><th>1着</th><th>2着</th><th>3着</th><th>4着</th><th>${PREDICT_GAMES}戦の予想</th></tr>
         ${sumRows}
       </table></div>
-      <div class="note">予想値＝地力＋調子＋相性（相性は強め）と各自のブレ幅で${(PREDICT_SIMS/10000)}万回シミュレーションした確率に、実績の着順分布（25%からのずれを${PREDICT_HIST_AMP}倍に強調）を${Math.round(PREDICT_HIST_W*10)}割混ぜ、ブレ幅で傾けて、4人の合計がそろうよう整えたものが1〜4着の確率です。期間はサイドバーの絞り込みと連動します。</div>
+      <div class="note">予想値＝地力＋調子＋相性（相性は強め）と各自のブレ幅で${(PREDICT_SIMS/10000)}万回シミュレーションした確率に、実績の着順分布（25%からのずれを${PREDICT_HIST_AMP}倍に強調）を${Math.round(PREDICT_HIST_W*10)}割混ぜ、ブレ幅で傾けて、4人の合計がそろうよう整えたものが1半荘の1〜4着の確率です。この確率で${PREDICT_GAMES}戦を${(PREDICT_TEN_SIMS/10000)}万回くり返し（着順ごとの獲得ptは各自の実績から）、合計スコアの順位を予想しています。期間はサイドバーの絞り込みと連動します。</div>
     </div>`;
   return pick + result + tenkai + factors + summary;
 }
