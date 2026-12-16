@@ -822,6 +822,8 @@
   .pd-legend i{display:inline-block; width:10px; height:10px; margin-right:4px; border-radius:2px; vertical-align:-1px;}
   .pd-factors{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr)); gap:22px 20px; align-items:start; margin-bottom:34px;}
   .pd-factors > .card{margin-bottom:0;}
+  .pd-factors > .pd-wide{grid-column:1/-1;}
+  .pd-wide .table-scroll{max-width:760px;}
   .pd-fhead{display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; margin-bottom:8px;}
   .pd-fhead h3{font-size:15px !important; letter-spacing:.06em;}
   .pd-fhead small{font-size:11px; color:var(--ink-sub);}
@@ -1057,6 +1059,7 @@ const state = {
   rankGradeTargets: null, // ④成績5段階評価：しきい値の基準・カード表示の対象プレイヤー名（着順系・打ち筋系で共有、nullなら未初期化）
   rankGradeView: "rank", // ④内の切替タブ："rank"（着順系）| "style"（打ち筋系）
   houjuuMatrixTargets: null, // ⑤放銃マトリクスの対象プレイヤー名（nullなら未初期化）
+  statsTargets: null, // 統計タブ：表示・集計するメンバー（nullなら未初期化＝全員）
   predictTargets: null, // ⑦AI対戦予想：選択中の対局者（最大4人。nullなら未初期化）
   houjuuMatrixMode: "count", // ⑤放銃マトリクスの表示："count"（回数）| "rate"（比率＝同卓した局あたりの割合）
   compareOrient: null, // ①比較表の向き："metric"（行＝指標・列＝選手）| "player"（行＝選手・列＝指標）。nullなら画面幅で自動（900px以下は"player"）
@@ -1757,7 +1760,8 @@ const RANKSPLIT_BREAKDOWN_METRICS = RANKSPLIT_METRICS.filter(m=>m.group==="break
 // 統計タブのタイル表示は画面が縦に長くなりすぎるため、和了数・放銃数・リーチ数・副露数のサマリ（生数）タイルは省略する
 // （①比較表・着順別打ち筋スタッツでは引き続き表示する）。
 const STATS_TILE_SCORE_METRICS = RANKSPLIT_SCORE_METRICS.filter(m=>!["agari","houjuu","riichi","fuuro"].includes(m.key));
-function renderAverageStatCard(avg, activeStats){
+function renderAverageStatCard(avg, activeStats, label){
+  label = label || "全プレイヤー平均値";
   const key = "__avg__";
   const collapsed = isStatsCollapsed(key, false); // デフォルトは折りたたみ
   const styleKey = key + "__style";
@@ -1767,7 +1771,7 @@ function renderAverageStatCard(avg, activeStats){
   return `
     <div class="stat-player-card ${collapsed?'':'is-open'}">
       <div class="row-between" data-toggle-stats-collapse="${key}">
-        <div class="stat-name"><span class="avg-badge">AVG</span>全プレイヤー平均値</div>
+        <div class="stat-name"><span class="avg-badge">AVG</span>${escapeHtml(label)}</div>
         <span class="chev" aria-hidden="true">${collapsed?'▶':'▼'}</span>
       </div>
       ${collapsed ? "" : `
@@ -1783,7 +1787,7 @@ function renderAverageStatCard(avg, activeStats){
         <span class="chev" aria-hidden="true">${rankCollapsed?'▶':'▼'}</span>
       </div>
       ${rankCollapsed ? "" : `
-      <div class="rank-split-name">全プレイヤー平均値</div>
+      <div class="rank-split-name">${escapeHtml(label)}</div>
       ${renderRankSplitTableFromData(computeAverageRankSplitStats(activeStats))}`}
       `}
     </div>`;
@@ -1840,13 +1844,32 @@ function renderStatsSection(){
   if(!allStats.length){
     return `<div class="card"><div class="empty">プレイヤーが登録されていません。</div></div>`;
   }
-  const activeStats = allStats.filter(s=>s.kyokuCount>0);
+  // メンバー選択：統計タブ全体（称号・持ち味・点棒メーター・プレイヤー別カード・平均値カード）を選んだメンバーに絞る。初期値は全員
+  const allNames = allStats.map(s=>s.name);
+  if(state.statsTargets===null) state.statsTargets = allNames.slice();
+  else state.statsTargets = state.statsTargets.filter(n=>allNames.includes(n));
+  const targets = state.statsTargets, isAll = targets.length===allNames.length;
+  const chips = allStats.slice().sort((a,b)=>b.hanchanRankedCount-a.hanchanRankedCount).map(s=>{
+    const on = targets.includes(s.name);
+    return `<label class="chip roster-chip target-chip ${on?'on':''}">
+      <input type="checkbox" data-stats-toggle="${escapeAttr(s.name)}" ${on?'checked':''}>${escapeHtml(s.name||"（名前未設定）")}<span class="chip-n">${s.hanchanRankedCount}半荘</span></label>`;
+  }).join("");
+  const picker = `<div class="card">
+    <div class="target-select">
+      <span class="chip-bar-label">メンバー<small>${isAll ? "全員を表示中" : `${targets.length}／${allNames.length}人を表示中`}。称号・持ち味・点棒メーター・スタッツが選んだメンバーで集計されます</small></span>
+      <div class="chip-row">${chips}</div>
+      <div class="pd-pick-tools">${isAll ? "" : `<button type="button" class="tool-btn small" data-stats-all>全員を選択</button>`}${targets.length ? `<button type="button" class="chip-clear-btn" data-stats-clear>選択をクリア</button>` : ""}</div>
+    </div>
+  </div>`;
+  const selStats = allStats.filter(s=>targets.includes(s.name));
+  if(!selStats.length) return picker + `<div class="card"><div class="empty">メンバーを1人以上選択してください。</div></div>`;
+  const activeStats = selStats.filter(s=>s.kyokuCount>0);
   const avg = computeAverageStats(activeStats);
-  const avgCard = avg ? renderAverageStatCard(avg, activeStats) : "";
-  const cards = avgCard + allStats.map(s=>renderPlayerStatCard(s)).join("");
-  const heroStats = allStats.filter(s=>s.kyokuCount>0 || s.hanchanRankedCount>0);
+  const avgCard = avg ? renderAverageStatCard(avg, activeStats, isAll ? "全プレイヤー平均値" : "選択メンバーの平均値") : "";
+  const cards = avgCard + selStats.map(s=>renderPlayerStatCard(s)).join("");
+  const heroStats = selStats.filter(s=>s.kyokuCount>0 || s.hanchanRankedCount>0);
   const hero = heroStats.length ? renderTitlesBlock(heroStats) + renderWinPatternBlock(heroStats) + renderMeterBlock(heroStats) : "";
-  return `${hero}
+  return `${picker}${hero}
       <div class="hero-head">プレイヤー別スタッツ<small>名前をクリックで開く</small></div>
       <div class="stats-grid">${cards}</div>
       <div class="glossary">
@@ -1961,6 +1984,7 @@ function processBackupText(rawText, errEl){
   state.rankGradeView = "rank";
   state.houjuuMatrixTargets = null;
   state.predictTargets = null;
+  state.statsTargets = null;
   state.graphReplay = false;
   state.tableDay = null;
   state.meterName = null;
@@ -3368,7 +3392,7 @@ function renderPredictSection(stats){
     <div class="pd-factors">
       <div class="card"><div class="pd-fhead"><h3>実績の地力</h3><small>期間内の通算 平均pt</small></div>${baseRows}</div>
       <div class="card"><div class="pd-fhead"><h3>直近の調子</h3><small>直近${PREDICT_RECENT_N}半荘の着順と平均pt</small></div>${formRows}</div>
-      <div class="card"><div class="pd-fhead"><h3>同卓の相性</h3><small>行の人から見た平均pt差</small></div>
+      <div class="card pd-wide"><div class="pd-fhead"><h3>同卓の相性</h3><small>行の人から見た平均pt差</small></div>
         <div class="table-scroll"><table class="stat-mini-table pd-mx"><tr><th class="col-name"></th>${mxHead}</tr>${mxRows}</table></div>
         <div class="note">${fourLine}</div>
       </div>
@@ -3548,6 +3572,17 @@ function bindEvents(stats){
       render();
     });
   });
+  app.querySelectorAll("[data-stats-toggle]").forEach(cb=>{
+    cb.addEventListener("change", ()=>{
+      const name = cb.dataset.statsToggle, idx = state.statsTargets.indexOf(name);
+      if(idx>=0) state.statsTargets.splice(idx,1); else state.statsTargets.push(name);
+      render._countupNext = true; render();
+    });
+  });
+  const sAll = app.querySelector("[data-stats-all]");
+  if(sAll) sAll.addEventListener("click", ()=>{ state.statsTargets = null; render._countupNext = true; render(); });
+  const sClear = app.querySelector("[data-stats-clear]");
+  if(sClear) sClear.addEventListener("click", ()=>{ state.statsTargets = []; render(); });
   app.querySelectorAll("[data-predict-toggle]").forEach(cb=>{
     cb.addEventListener("change", ()=>{
       const name = cb.dataset.predictToggle, idx = state.predictTargets.indexOf(name);
