@@ -856,6 +856,10 @@
     .card .pd-mx:not(.pd-sum) .col-name{padding-left:4px; padding-right:6px;}
     .pd-mx:not(.pd-sum) .pd-mx-name .mytile{display:none;}
   }
+  .map-svg{width:100%; height:auto; max-height:620px; display:block; margin:0 auto;}
+  .map-svg text{font-family:var(--sans); font-variant-numeric:tabular-nums;}
+  .card .map-table{max-width:640px;}
+  .map-table td.map-type{font-weight:700; color:var(--green); text-align:left !important;}
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none !important; transition:none !important;}
   }
@@ -1059,6 +1063,8 @@ const state = {
   rankGradeTargets: null, // ④成績5段階評価：しきい値の基準・カード表示の対象プレイヤー名（着順系・打ち筋系で共有、nullなら未初期化）
   rankGradeView: "rank", // ④内の切替タブ："rank"（着順系）| "style"（打ち筋系）
   houjuuMatrixTargets: null, // ⑤放銃マトリクスの対象プレイヤー名（nullなら未初期化）
+  mapTargets: null, // ⑧打ち筋マップ：表示する選手（nullなら未初期化）
+  mapPreset: "attack", // ⑧打ち筋マップの軸の組み合わせ（MAP_PRESETSのkey）
   statsTargets: null, // 統計タブ：表示・集計するメンバー（nullなら未初期化＝全員）
   predictTargets: null, // ⑦AI対戦予想：選択中の対局者（最大4人。nullなら未初期化）
   houjuuMatrixMode: "count", // ⑤放銃マトリクスの表示："count"（回数）| "rate"（比率＝同卓した局あたりの割合）
@@ -1985,6 +1991,8 @@ function processBackupText(rawText, errEl){
   state.houjuuMatrixTargets = null;
   state.predictTargets = null;
   state.statsTargets = null;
+  state.mapTargets = null;
+  state.mapPreset = "attack";
   state.graphReplay = false;
   state.tableDay = null;
   state.meterName = null;
@@ -2082,6 +2090,7 @@ function renderSidebar(stats){
       ${navBtn("houjuumatrix","5","放銃マトリクス")}
       ${navBtn("table","6","日別リザルト")}
       ${navBtn("predict","7","AI対戦予想")}
+      ${navBtn("map","8","打ち筋マップ")}
     </nav>
     <div class="side-spacer"></div>
     <button class="reload-btn" data-reload><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3.2l1.5 1.6H13c.7 0 1.2.5 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/></svg>別のファイルを読み込む</button>
@@ -2117,6 +2126,7 @@ const SECTION_META = {
   rankgrade:    {no:"4",  en:"RELATIVE GRADE", title:"成績5段階評価（相対評価）", desc:"選手ごとに個別のレーダーチャートで表示"},
   houjuumatrix: {no:"5",  en:"DEAL-IN MATRIX", title:"放銃マトリクス",       desc:"誰が誰に何回放銃したか（行＝放銃者、列＝和了者）"},
   table:        {no:"6",  en:"DAILY RESULT", title:"日別リザルト",          desc:"対局日を選んで、その日の順位と着順の流れをふり返る"},
+  map:          {no:"8",  en:"STYLE MAP",    title:"打ち筋マップ",         desc:"打ち筋の指標2つで、選手の位置と型を地図にする"},
   predict:      {no:"7",  en:"MATCH FORECAST", title:"AI対戦予想",         desc:"4人を選んで、地力・調子・相性から勝者を予想"},
 };
 function renderPageHead(stats){
@@ -2156,6 +2166,8 @@ function renderSectionBody(stats){
     body = stats.length>=2 ? renderRankGradeSection(stats) : renderNeedMorePlayers("④成績5段階評価（相対評価）");
   }else if(state.section==="table"){
     body = renderDayTableSection();
+  }else if(state.section==="map"){
+    body = renderMapSection(stats);
   }else if(state.section==="predict"){
     body = stats.length>=4 ? renderPredictSection(stats) : `<div class="card"><div class="empty">⑦AI対戦予想を表示するには、対局実績のあるプレイヤーが4人以上必要です。</div></div>`;
   }else if(state.section==="houjuumatrix"){
@@ -3413,6 +3425,125 @@ function renderPredictSection(stats){
   return pick + result + factors + summary;
 }
 
+// ---------- render: ⑧打ち筋マップ ----------
+// 打ち筋の指標を2つ選んで、選手を散布図（地図）に置く。十字の線＝表示中の選手の平均。4つの区画に「型」の名前を付ける。
+// invert：放銃率のように低いほど良い指標は、良い方が上・右になるよう向きを反転する。good：両軸に良し悪しがある組み合わせ（右上を緑で塗る）
+const MAP_PRESETS = {
+  attack:{label:"攻守", good:true, x:{key:"agariRate", label:"和了率", hint:"→ アガる"}, y:{key:"houjuuRate", label:"放銃率", hint:"↑ 振り込まない", invert:true},
+    quad:{tr:"攻守兼備", tl:"堅守型", br:"攻撃型", bl:"発展途上"}},
+  style:{label:"門前・鳴き", x:{key:"fuuroRate", label:"副露率", hint:"→ よく鳴く"}, y:{key:"riichiRate", label:"リーチ率", hint:"↑ よくリーチ"},
+    quad:{tr:"全方位アタッカー", tl:"門前リーチ派", br:"鳴き仕掛け派", bl:"慎重ダマ派"}},
+  finish:{label:"仕留める力", good:true, x:{key:"fuuroAgariRate", label:"副露後和了率", hint:"→ 鳴いたらアガる"}, y:{key:"riichiAgariRate", label:"リーチ後和了率", hint:"↑ リーチしたらアガる"},
+    quad:{tr:"決定力の鬼", tl:"リーチで仕留める", br:"鳴いて仕留める", bl:"伸びしろあり"}},
+  risk:{label:"リスク管理", good:true, x:{key:"riichiHoujuuRate", label:"リーチ後放銃率", hint:"→ リーチ後に振り込まない", invert:true}, y:{key:"fuuroHoujuuRate", label:"副露後放銃率", hint:"↑ 鳴いた後に振り込まない", invert:true},
+    quad:{tr:"安全運転", tl:"鳴きは慎重", br:"リーチは慎重", bl:"スリル派"}},
+};
+const MAP_DEFAULT_MIN_SHARE = 0.3; // 初期選択：集計局数が最多の人の3割以上（称号と同じ考え方）
+function mapQuadrant(p, preset, ax, ay){
+  return preset.quad[(p.gy>=ay?"t":"b") + (p.gx>=ax?"r":"l")];
+}
+function renderMapSection(stats){
+  const cand = stats.filter(s=>s.kyokuCount>0);
+  if(cand.length<2) return `<div class="card"><div class="empty">局の詳細が記録されたプレイヤーが2人以上必要です。</div></div>`;
+  const allNames = cand.map(s=>s.name);
+  if(state.mapTargets===null){
+    const th = Math.max(16, Math.ceil(Math.max(...cand.map(s=>s.kyokuCount))*MAP_DEFAULT_MIN_SHARE));
+    state.mapTargets = cand.filter(s=>s.kyokuCount>=th).map(s=>s.name);
+    if(state.mapTargets.length<2) state.mapTargets = allNames.slice();
+  }else state.mapTargets = state.mapTargets.filter(n=>allNames.includes(n));
+  const targets = state.mapTargets;
+  const preset = MAP_PRESETS[state.mapPreset] || MAP_PRESETS.attack;
+  const chips = cand.slice().sort((a,b)=>b.kyokuCount-a.kyokuCount).map(s=>{
+    const on = targets.includes(s.name);
+    return `<label class="chip roster-chip target-chip ${on?'on':''}"><input type="checkbox" data-map-toggle="${escapeAttr(s.name)}" ${on?'checked':''}>${escapeHtml(s.name)}<span class="chip-n">${s.kyokuCount}局</span></label>`;
+  }).join("");
+  const tabs = Object.entries(MAP_PRESETS).map(([k,p])=>`<button type="button" role="tab" aria-selected="${state.mapPreset===k}" class="rankgrade-tab ${state.mapPreset===k?'active':''}" data-map-preset="${k}">${p.label}</button>`).join("");
+  const head = `<div class="card">
+    <div class="rankgrade-tabs compare-tabs" role="tablist">${tabs}</div>
+    <div class="target-select">
+      <span class="chip-bar-label">表示する選手<small>初期表示は局数の多い人（最多の3割以上）。局数が少ないと位置がぶれやすい</small></span>
+      <div class="chip-row">${chips}</div>
+    </div>
+  </div>`;
+  const sel = cand.filter(s=>targets.includes(s.name));
+  if(sel.length<2) return head + `<div class="card"><div class="empty">選手を2人以上選択してください。</div></div>`;
+
+  // 配置用の値（gx/gy：invertの軸は符号を反転）。表示する数値は元の率（vx/vy）
+  const pts = sel.map(s=>{
+    const vx = s[preset.x.key]||0, vy = s[preset.y.key]||0;
+    return {name:s.name, vx, vy, gx: preset.x.invert ? -vx : vx, gy: preset.y.invert ? -vy : vy, k:s.kyokuCount};
+  });
+  const ax = pts.reduce((a,p)=>a+p.gx,0)/pts.length, ay = pts.reduce((a,p)=>a+p.gy,0)/pts.length;
+  // スマホ幅では縦長の小さめの座標系にして、文字が小さくなりすぎないようにする
+  const narrow = typeof window!=="undefined" && window.innerWidth<=600;
+  const W = narrow ? 400 : 760, H = narrow ? 440 : 540, L = narrow ? 44 : 58, R=14, T=28, B=52;
+  const span = (arr, c)=>{ const lo=Math.min(...arr,c), hi=Math.max(...arr,c), d=Math.max(hi-lo, 0.02); return [lo-d*0.14, hi+d*0.14]; };
+  const [x0,x1] = span(pts.map(p=>p.gx), ax), [y0,y1] = span(pts.map(p=>p.gy), ay);
+  const X = v => L + (v-x0)/(x1-x0)*(W-L-R), Y = v => T + (1-(v-y0)/(y1-y0))*(H-T-B);
+  // 目盛り：元の率（%）で切りの良い値
+  const ticks = (lo,hi,inv)=>{
+    const a = inv ? -hi : lo, b = inv ? -lo : hi;
+    const raw = (b-a)/5, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/mag, st = (f<1.5?1:f<3?2:f<7?5:10)*mag;
+    const out = []; for(let v=Math.ceil(a/st)*st; v<=b+1e-9; v+=st) out.push(v); return out;
+  };
+  let grid = "";
+  ticks(x0,x1,preset.x.invert).forEach(v=>{ const x = X(preset.x.invert?-v:v).toFixed(1);
+    grid += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="${CHART_GRID}" stroke-dasharray="2,4"/><text x="${x}" y="${H-B+16}" font-size="11" fill="${CHART_TEXT}" text-anchor="middle">${Math.round(v*1000)/10}%</text>`; });
+  ticks(y0,y1,preset.y.invert).forEach(v=>{ const y = Y(preset.y.invert?-v:v).toFixed(1);
+    grid += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${CHART_GRID}" stroke-dasharray="2,4"/><text x="${L-8}" y="${(+y+4).toFixed(1)}" font-size="11" fill="${CHART_TEXT}" text-anchor="end">${Math.round(v*1000)/10}%</text>`; });
+  const cx = X(ax), cy = Y(ay);
+  const quadBg = !preset.good ? "" : `<rect x="${cx.toFixed(1)}" y="${T}" width="${(W-R-cx).toFixed(1)}" height="${(cy-T).toFixed(1)}" fill="rgba(20,107,76,.07)"/>`;
+  const qLabel = (txt,x,y,anchor)=>`<text x="${x}" y="${y}" font-size="13" font-weight="700" fill="rgba(36,35,30,.32)" text-anchor="${anchor}" letter-spacing="1">${escapeHtml(txt)}</text>`;
+  const quads = qLabel(preset.quad.tr, W-R-8, T+20, "end") + qLabel(preset.quad.tl, L+8, T+20, "start")
+    + qLabel(preset.quad.br, W-R-8, H-B-10, "end") + qLabel(preset.quad.bl, L+8, H-B-10, "start");
+  const avgLines = `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${T}" y2="${H-B}" stroke="${CHART_ZERO}" stroke-width="1.3"/>
+    <line x1="${L}" x2="${W-R}" y1="${cy.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${CHART_ZERO}" stroke-width="1.3"/>
+    <text x="${(cx+5).toFixed(1)}" y="${H-B-4}" font-size="10" fill="${CHART_TEXT}">平均</text>`;
+  const axisTitles = `<text x="${W-R}" y="${H-10}" font-size="12" font-weight="700" fill="#24231e" text-anchor="end">${escapeHtml(preset.x.label)}<tspan font-weight="500" fill="${CHART_TEXT}" dx="6">${escapeHtml(preset.x.hint)}</tspan></text>
+    <text x="${L}" y="${T-10}" font-size="12" font-weight="700" fill="#24231e">${escapeHtml(preset.y.label)}<tspan font-weight="500" fill="${CHART_TEXT}" dx="6">${escapeHtml(preset.y.hint)}</tspan></text>`;
+  // 点（大きさ＝集計局数）と名前。名前の札は重ならないよう、右→左、上下へずらして置く
+  const maxK = Math.max(...pts.map(p=>p.k));
+  const placed = [];
+  const hit = b=>placed.some(o=>b.x<o.x+o.w && b.x+b.w>o.x && b.y<o.y+o.h && b.y+b.h>o.y);
+  const ds = pts.slice().sort((a,b)=>b.k-a.k).map(p=>{
+    const x = X(p.gx), y = Y(p.gy), r = 5 + 7*Math.sqrt(p.k/maxK);
+    placed.push({x:x-r, y:y-r, w:2*r, h:2*r});
+    return {p, x, y, r, col:entityColor(p.name)};
+  });
+  const dots = ds.map(d=>{
+    const w = 13*Array.from(d.p.name).length + 4, h = 15;
+    let best = null;
+    for(const dy of [0,-15,15,-30,30,-45,45]){
+      for(const side of [1,-1]){
+        const bx = side>0 ? d.x+d.r+4 : d.x-d.r-4-w, by = d.y-h/2+dy, b = {x:bx, y:by, w, h};
+        if(bx<L || bx+w>W-R || by<T || by+h>H-B) continue;
+        if(!hit(b)){ best = {b, side}; break; }
+      }
+      if(best) break;
+    }
+    if(!best) best = {b:{x:d.x+d.r+4, y:d.y-h/2, w, h}, side:1};
+    placed.push(best.b);
+    const tx = best.side>0 ? best.b.x : best.b.x+w, ty = best.b.y+h-3;
+    return `<g><title>${escapeHtml(d.p.name)}：${preset.x.label} ${fmtPct(d.p.vx)}／${preset.y.label} ${fmtPct(d.p.vy)}（${d.p.k}局）</title>
+      <circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="${d.r.toFixed(1)}" fill="${d.col}" fill-opacity=".85" stroke="#fbf8ef" stroke-width="2"/>
+      <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="13" font-weight="700" fill="#24231e" text-anchor="${best.side>0?'start':'end'}" stroke="#f6f0e0" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${escapeHtml(d.p.name)}</text></g>`;
+  }).join("");
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="map-svg" role="img" aria-label="打ち筋マップ（${escapeAttr(preset.label)}）">
+    ${quadBg}${grid}${quads}${avgLines}${axisTitles}${dots}</svg>`;
+  // 一覧：各選手がどの区画（型）にいるか
+  const rows = pts.slice().sort((a,b)=>b.k-a.k).map(p=>`<tr>
+    <td class="col-name"><span class="pd-mx-name">${myTile(p.name,"xs")}${escapeHtml(p.name)}</span></td>
+    <td>${fmtPct(p.vx)}</td><td>${fmtPct(p.vy)}</td><td>${p.k}</td><td class="map-type">${escapeHtml(mapQuadrant(p, preset, ax, ay))}</td></tr>`).join("");
+  return head + `<div class="card">
+      ${svg}
+      <div class="note">点の大きさ＝集計局数。十字の線＝表示中の${pts.length}人の平均で、区画の名前はその平均と比べた型${preset.good ? "（緑の区画＝どちらも平均より良い側）" : "（良し悪しではなくスタイルの違い）"}。${preset.x.invert||preset.y.invert ? "放銃率の軸は低いほど良いので、良い方が上・右になるよう向きを反転しています。" : ""}</div>
+      <div class="table-scroll" style="margin-top:14px;"><table class="stat-mini-table pd-mx map-table">
+        <tr><th class="col-name">選手</th><th>${escapeHtml(preset.x.label)}</th><th>${escapeHtml(preset.y.label)}</th><th>局数</th><th>型</th></tr>
+        ${rows}
+      </table></div>
+    </div>`;
+}
+
 // ---------- 選択チップの共通操作 ----------
 function toggleChip(name){
   const idx = state.chips.indexOf(name);
@@ -3572,6 +3703,14 @@ function bindEvents(stats){
       render();
     });
   });
+  app.querySelectorAll("[data-map-toggle]").forEach(cb=>{
+    cb.addEventListener("change", ()=>{
+      const name = cb.dataset.mapToggle, idx = state.mapTargets.indexOf(name);
+      if(idx>=0) state.mapTargets.splice(idx,1); else state.mapTargets.push(name);
+      render();
+    });
+  });
+  app.querySelectorAll("[data-map-preset]").forEach(b=>b.addEventListener("click", ()=>{ state.mapPreset = b.dataset.mapPreset; render(); }));
   app.querySelectorAll("[data-stats-toggle]").forEach(cb=>{
     cb.addEventListener("change", ()=>{
       const name = cb.dataset.statsToggle, idx = state.statsTargets.indexOf(name);
