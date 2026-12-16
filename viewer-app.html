@@ -790,6 +790,70 @@
     .card #compare-table.is-by-player .col-name{min-width:68px; padding-right:10px;}
     .card #compare-table:not(.is-by-player) td:not(.col-name), .card #compare-table:not(.is-by-player) th:not(.col-name){min-width:56px; padding-left:6px; padding-right:8px;}
   }
+
+  /* ---------- ⑦AI対戦予想 ---------- */
+  .chip.is-disabled{opacity:.45; cursor:default; transform:none !important;}
+  .chip.is-disabled input{cursor:default;}
+  .pd-pick-tools{display:flex; align-items:center; gap:12px; margin-top:14px;}
+  .pd-verdict{display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--rule);}
+  .pd-crown{font-size:10.5px; font-weight:700; letter-spacing:.24em; color:#8a6114;}
+  .pd-win-name{font-family:var(--serif); font-size:30px; font-weight:700; letter-spacing:.1em; line-height:1.25; color:var(--ink);}
+  .pd-tag{display:inline-block; margin-top:4px; padding:2px 9px; border-radius:5px; font-size:11px; font-weight:800; letter-spacing:.12em;
+    color:#3d2a06; background:linear-gradient(180deg,#e8c063,#b8892f); box-shadow:0 1px 0 #7a5410;}
+  .pd-win-prob{margin-left:auto; text-align:right;}
+  .pd-win-prob b{font-size:34px; font-weight:700; line-height:1; color:var(--green); font-variant-numeric:tabular-nums;}
+  .pd-win-prob small{display:block; margin-top:4px; font-size:11px; font-weight:600; color:var(--ink-sub);}
+  .pd-ai{display:flex; align-items:flex-start; gap:12px; padding:12px 14px; margin-bottom:18px; border-radius:10px; background:var(--recess);}
+  .pd-ai-label{flex:none; padding:2px 8px; border-radius:4px; font-size:10.5px; font-weight:800; letter-spacing:.08em; color:#fff; background:var(--green); margin-top:3px;}
+  .pd-ai ul{margin:0; padding:0; list-style:none; font-size:13px; line-height:1.75; color:var(--ink);}
+  .pd-ai b{color:var(--green);}
+  .pd-rows{display:flex; flex-direction:column; gap:10px;}
+  .pd-row{display:grid; grid-template-columns:40px minmax(110px,160px) minmax(0,1fr) 64px; grid-template-areas:"rk who bar exp"; align-items:center; gap:12px;}
+  .pd-rank{grid-area:rk; justify-self:center; white-space:nowrap; padding:3px 8px; border-radius:6px; font-size:16px; font-weight:700; color:var(--ink-sub); background:var(--recess); font-variant-numeric:tabular-nums;}
+  .pd-rank small{font-size:10px; margin-left:1px;}
+  .pd-rank.r1{color:#3d2a06; background:linear-gradient(180deg,#e8c063,#b8892f); box-shadow:0 2px 0 #7a5410;}
+  .pd-who{grid-area:who; display:flex; align-items:center; gap:9px; font-size:14.5px; font-weight:700; letter-spacing:.04em; min-width:0;}
+  .pd-probbar{grid-area:bar; display:flex; height:26px; border-radius:7px; overflow:hidden; box-shadow:inset 0 0 0 1px var(--rule);}
+  .pd-probbar span{display:grid; place-items:center; min-width:0; overflow:hidden; white-space:nowrap; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .pd-p1{background:#146b4c; color:#fff;} .pd-p2{background:#8dbfa6; color:#0d3424;} .pd-p3{background:#e3dac2; color:#5d5747;} .pd-p4{background:#c9665d; color:#fff;}
+  .pd-exp{grid-area:exp; text-align:right; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1;}
+  .pd-exp small{display:block; margin-top:2px; font-size:10px; font-weight:500; color:var(--ink-sub);}
+  .pd-legend{display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:12px; font-size:11px; color:var(--ink-sub);}
+  .pd-legend i{display:inline-block; width:10px; height:10px; margin-right:4px; border-radius:2px; vertical-align:-1px;}
+  .pd-factors{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr)); gap:22px 20px; align-items:start; margin-bottom:34px;}
+  .pd-factors > .card{margin-bottom:0;}
+  .pd-fhead{display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; margin-bottom:8px;}
+  .pd-fhead h3{font-size:15px !important; letter-spacing:.06em;}
+  .pd-fhead small{font-size:11px; color:var(--ink-sub);}
+  .pd-frow{padding:10px 0 9px; border-top:1px solid var(--rule);}
+  .pd-frow-top{display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:700;}
+  .pd-frow-top .v{margin-left:auto; font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .pd-frow-top .v small{margin-left:3px; font-size:10px; font-weight:500; color:var(--ink-sub);}
+  .pd-div{position:relative; height:10px; margin:8px 0 5px; border-radius:5px; background:rgba(125,118,98,.12);}
+  .pd-div::after{content:""; position:absolute; left:50%; top:-3px; bottom:-3px; width:1.5px; margin-left:-.75px; background:var(--ink-sub); opacity:.55;}
+  .pd-div i{position:absolute; top:1px; bottom:1px; border-radius:4px;}
+  .pd-sub{font-size:11px; color:var(--ink-sub); font-variant-numeric:tabular-nums;}
+  .pd-form{display:inline-block; padding:1px 7px; border-radius:4px; font-size:10.5px; font-weight:800; letter-spacing:.04em;}
+  .pd-form.hot{color:#fff; background:var(--green);} .pd-form.cold{color:#fff; background:var(--ron);} .pd-form.flat{color:var(--ink-sub); background:var(--recess);}
+  .pd-frow .seat-hist{margin:7px 0 5px;}
+  .pd-frow .seat-hist i{width:21px; height:26px; font-size:13.5px;}
+  .pd-pos{color:var(--green) !important; font-weight:700;} .pd-neg{color:var(--red) !important; font-weight:700;}
+  .card .stat-mini-table.pd-mx{min-width:0; width:100%;}
+  .card .pd-mx td:not(.col-name), .card .pd-mx th:not(.col-name){min-width:58px; padding-left:6px; padding-right:8px; text-align:center;}
+  .card .pd-mx .col-name{min-width:0; padding-right:10px;}
+  .pd-mx td small{font-size:10px; font-weight:500;}
+  .pd-mx td.pd-self, .pd-mx td.pd-none{color:var(--ink-sub);}
+  .pd-mx-name{display:inline-flex; align-items:center; gap:7px;}
+  .card .pd-sum td:not(.col-name), .card .pd-sum th:not(.col-name){text-align:right;}
+  @media (max-width:600px){
+    .pd-row{grid-template-columns:36px minmax(0,1fr) 60px; grid-template-areas:"rk who exp" "bar bar bar"; row-gap:6px;}
+    .pd-win-name{font-size:25px;} .pd-win-prob b{font-size:28px;}
+    .pd-verdict{gap:12px;}
+    .pd-rank{font-size:14px; padding:3px 6px;}
+    .card .pd-mx:not(.pd-sum) td:not(.col-name), .card .pd-mx:not(.pd-sum) th:not(.col-name){min-width:0; padding-left:3px; padding-right:3px; font-size:12px;}
+    .card .pd-mx:not(.pd-sum) .col-name{padding-left:4px; padding-right:6px;}
+    .pd-mx:not(.pd-sum) .pd-mx-name .mytile{display:none;}
+  }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none !important; transition:none !important;}
   }
@@ -993,6 +1057,7 @@ const state = {
   rankGradeTargets: null, // ④成績5段階評価：しきい値の基準・カード表示の対象プレイヤー名（着順系・打ち筋系で共有、nullなら未初期化）
   rankGradeView: "rank", // ④内の切替タブ："rank"（着順系）| "style"（打ち筋系）
   houjuuMatrixTargets: null, // ⑤放銃マトリクスの対象プレイヤー名（nullなら未初期化）
+  predictTargets: null, // ⑦AI対戦予想：選択中の対局者（最大4人。nullなら未初期化）
   houjuuMatrixMode: "count", // ⑤放銃マトリクスの表示："count"（回数）| "rate"（比率＝同卓した局あたりの割合）
   compareOrient: null, // ①比較表の向き："metric"（行＝指標・列＝選手）| "player"（行＝選手・列＝指標）。nullなら画面幅で自動（900px以下は"player"）
   compareTab: "rank",
@@ -1895,6 +1960,7 @@ function processBackupText(rawText, errEl){
   state.rankGradeTargets = null;
   state.rankGradeView = "rank";
   state.houjuuMatrixTargets = null;
+  state.predictTargets = null;
   state.graphReplay = false;
   state.tableDay = null;
   state.meterName = null;
@@ -1938,7 +2004,7 @@ function render(){
   bindEvents(stats);
   const mainEl = app.querySelector(".main");
   if(state.section==="graph" && state.graphReplay) setupReplay(mainEl);
-  if(((state.section==="stats" || state.section==="table") && entering) || render._countupNext){ render._countupNext=false; runCountUp(mainEl); }
+  if(((state.section==="stats" || state.section==="table" || state.section==="predict") && entering) || render._countupNext){ render._countupNext=false; runCountUp(mainEl); }
   // ①比較表（行＝選手）：見出しが2段のとき、2段目を1段目の高さ分だけ下で固定する
   const sub = app.querySelector("#compare-table .cmp-subhead");
   if(sub) sub.closest("table").style.setProperty("--subhead-h", sub.offsetHeight+"px");
@@ -1991,6 +2057,7 @@ function renderSidebar(stats){
       ${navBtn("rankgrade","4","成績5段階評価（相対評価）")}
       ${navBtn("houjuumatrix","5","放銃マトリクス")}
       ${navBtn("table","6","日別リザルト")}
+      ${navBtn("predict","7","AI対戦予想")}
     </nav>
     <div class="side-spacer"></div>
     <button class="reload-btn" data-reload><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3.2l1.5 1.6H13c.7 0 1.2.5 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/></svg>別のファイルを読み込む</button>
@@ -2026,6 +2093,7 @@ const SECTION_META = {
   rankgrade:    {no:"4",  en:"RELATIVE GRADE", title:"成績5段階評価（相対評価）", desc:"選手ごとに個別のレーダーチャートで表示"},
   houjuumatrix: {no:"5",  en:"DEAL-IN MATRIX", title:"放銃マトリクス",       desc:"誰が誰に何回放銃したか（行＝放銃者、列＝和了者）"},
   table:        {no:"6",  en:"DAILY RESULT", title:"日別リザルト",          desc:"対局日を選んで、その日の順位と着順の流れをふり返る"},
+  predict:      {no:"7",  en:"MATCH FORECAST", title:"AI対戦予想",         desc:"4人を選んで、地力・調子・相性から勝者を予想"},
 };
 function renderPageHead(stats){
   const m = SECTION_META[state.section] || SECTION_META.compatradar;
@@ -2064,6 +2132,8 @@ function renderSectionBody(stats){
     body = stats.length>=2 ? renderRankGradeSection(stats) : renderNeedMorePlayers("④成績5段階評価（相対評価）");
   }else if(state.section==="table"){
     body = renderDayTableSection();
+  }else if(state.section==="predict"){
+    body = stats.length>=4 ? renderPredictSection(stats) : `<div class="card"><div class="empty">⑦AI対戦予想を表示するには、対局実績のあるプレイヤーが4人以上必要です。</div></div>`;
   }else if(state.section==="houjuumatrix"){
     body = stats.length>=2 ? renderHoujuuMatrixSection(stats) : renderNeedMorePlayers("⑤放銃マトリクス");
   }else{
@@ -3086,6 +3156,239 @@ function runCountUp(root){
   })(t0);
 }
 
+// ---------- render: ⑦AI対戦予想 ----------
+// 選んだ4人について、確定済み半荘の記録（サイドバーの期間・曜日フィルタ内）から
+// 「実績の地力」「直近の調子」「同卓の相性」の3つを pt/半荘 の単位でそろえて足し合わせ（予想値）、
+// そこに1半荘ぶんのブレ（全員の半荘ptの標準偏差）を加えて繰り返しシミュレーションし、1〜4着の確率を出す。
+const PREDICT_RECENT_N = 10;      // 直近の調子：各選手の直近◯半荘
+const PREDICT_SHRINK_BASE = 10;   // 地力：半荘数が少ない人の平均ptを0へ寄せる強さ（◯半荘ぶんの「0pt」を足したのと同じ）
+const PREDICT_SHRINK_FORM = 10;   // 調子：直近の半荘数が少ないときの割り引き
+const PREDICT_SHRINK_COMPAT = 15; // 相性：同卓回数が少ないときの割り引き
+const PREDICT_FORM_W = 0.5;       // 調子の効かせ具合
+const PREDICT_COMPAT_W = 0.5;     // 相性の効かせ具合
+const PREDICT_SIMS = 20000;       // シミュレーション回数
+const PREDICT_FORM_TH = 10;       // 好調／不調の目安（直近の平均ptと通算の平均ptの差）
+const PREDICT_COMPAT_MIN = 3;     // 見立てコメントで相性に触れる最低同卓回数
+
+// 再描画のたびに結果が揺れないよう、種を固定した乱数を使う
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+// 期間・曜日フィルタ内の確定済み半荘（着順・ptがそろっているもの）を古い順に並べ、選手ごとの履歴にまとめる
+function predictHistory(){
+  const byName = new Map(), pool = [], tables = [];
+  hanchanGroups().forEach(g=>{
+    const key = `${g.date}_${g.hanchanNo}`;
+    if(!state.raw.hanchanConfirmed[key] || !passesFilters(g.date)) return;
+    const ranks = state.raw.ranks[key], pts = state.raw.finalPoints[key];
+    if(!ranks || !pts) return;
+    const names = namesForHanchan(g.date, g.hanchanNo);
+    tables.push({names, ranks, pts});
+    names.forEach((n,i)=>{
+      const pt = Number(pts[i]);
+      if(!n || !ranks[i] || pts[i]===null || pts[i]===undefined || !isFinite(pt)) return;
+      if(!byName.has(n)) byName.set(n, []);
+      byName.get(n).push({date:g.date, rank:ranks[i], pt});
+      pool.push(pt);
+    });
+  });
+  return {byName, pool, tables};
+}
+function computePrediction(names){
+  const h = predictHistory();
+  const poolMean = h.pool.length ? h.pool.reduce((a,v)=>a+v,0)/h.pool.length : 0;
+  const sigma = h.pool.length>=20 ? Math.sqrt(h.pool.reduce((a,v)=>a+(v-poolMean)*(v-poolMean),0)/h.pool.length) : 45;
+  const P = names.map(name=>{
+    const hist = h.byName.get(name) || [];
+    const n = hist.length;
+    const mean = n ? hist.reduce((a,x)=>a+x.pt,0)/n : 0;
+    const recent = hist.slice(-PREDICT_RECENT_N), rn = recent.length;
+    const rmean = rn ? recent.reduce((a,x)=>a+x.pt,0)/rn : 0;
+    return {
+      name, n, mean, recent, rn, rmean,
+      avgRank: n ? hist.reduce((a,x)=>a+x.rank,0)/n : null,
+      top: n ? hist.filter(x=>x.rank===1).length/n : 0,
+      base: mean * n/(n+PREDICT_SHRINK_BASE),
+      formRaw: rn ? rmean-mean : 0,
+      form: rn ? PREDICT_FORM_W * (rmean-mean) * rn/(rn+PREDICT_SHRINK_FORM) : 0,
+    };
+  });
+  // 同卓の相性：2人が同じ卓にいた半荘での「自分の平均pt－相手の平均pt」（③相性レーダーチャートと同じ考え方）
+  const acc = names.map(()=>names.map(()=>({c:0, s:0})));
+  let fourCount = 0; const fourRanks = names.map(()=>[]);
+  h.tables.forEach(t=>{
+    const idx = names.map(n=>t.names.indexOf(n));
+    for(let a=0;a<names.length;a++) for(let b=0;b<names.length;b++){
+      if(a===b || idx[a]<0 || idx[b]<0) continue;
+      const pa = Number(t.pts[idx[a]]), pb = Number(t.pts[idx[b]]);
+      if(!isFinite(pa) || !isFinite(pb)) continue;
+      acc[a][b].c++; acc[a][b].s += pa-pb;
+    }
+    if(idx.every(i=>i>=0)){ fourCount++; idx.forEach((i,k)=>fourRanks[k].push(t.ranks[i])); }
+  });
+  const h2h = acc.map((row,a)=>row.map((x,b)=> (a===b || !x.c) ? null : {count:x.c, diff:x.s/x.c}));
+  // 相性の補正：地力の差から見込まれる差よりも、実際の対戦でどれだけ上回ったか（同卓回数が少ないほど割り引く）
+  P.forEach((p,a)=>{
+    let s = 0;
+    P.forEach((q,b)=>{
+      const x = h2h[a][b]; if(!x) return;
+      s += (x.diff - (p.base - q.base)) * x.count/(x.count+PREDICT_SHRINK_COMPAT);
+    });
+    p.compat = PREDICT_COMPAT_W * s/Math.max(1, P.length-1);
+    p.score = p.base + p.form + p.compat;
+    p.fourRanks = fourRanks[a];
+  });
+  // シミュレーション：各自の予想値に、正規分布のブレ（標準偏差＝sigma）を足して着順を決める
+  const rng = mulberry32(hashStr(names.join("|") + "|" + h.tables.length + "|" + h.pool.length));
+  const cnt = P.map(()=>[0,0,0,0]), v = P.map(()=>0);
+  for(let s=0;s<PREDICT_SIMS;s++){
+    for(let i=0;i<P.length;i++){ const u = 1-rng(), w = rng(); v[i] = P[i].score + sigma*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*w); }
+    for(let i=0;i<P.length;i++){ let r = 0; for(let j=0;j<P.length;j++) if(v[j]>v[i]) r++; cnt[i][r]++; }
+  }
+  P.forEach((p,i)=>{ p.prob = cnt[i].map(c=>c/PREDICT_SIMS); p.expRank = p.prob.reduce((a,q,k)=>a+q*(k+1),0); });
+  return {players:P, h2h, sigma, fourCount};
+}
+// 初期の4人：期間内でいちばん新しい確定済み半荘のメンバー（いなければ半荘数の多い4人）
+function predictDefaultTargets(stats){
+  const names = new Set(stats.map(s=>s.name));
+  const groups = hanchanGroups().filter(g=>state.raw.hanchanConfirmed[`${g.date}_${g.hanchanNo}`] && passesFilters(g.date));
+  for(let i=groups.length-1;i>=0;i--){
+    const ns = namesForHanchan(groups[i].date, groups[i].hanchanNo);
+    if(ns.length===4 && new Set(ns).size===4 && ns.every(n=>names.has(n))) return ns.slice();
+  }
+  return stats.slice().sort((a,b)=>b.hanchanRankedCount-a.hanchanRankedCount).slice(0,4).map(s=>s.name);
+}
+// AIの見立て：計算結果を短い文章にする（ルールベース）
+function predictComments(res){
+  const ps = res.players.slice().sort((a,b)=>a.expRank-b.expRank);
+  const w = ps[0], second = ps[1];
+  const avg = k => res.players.reduce((a,p)=>a+p[k],0)/res.players.length;
+  const gap = w.prob[0]-second.prob[0];
+  const lines = [];
+  const reasons = [
+    {v:w.base-avg("base"), t:`通算${fmtPt(w.mean)}pt／半荘の地力`},
+    {v:w.form-avg("form"), t:`直近${w.rn}半荘で平均${fmtPt(w.rmean)}ptの好調ぶり`},
+    {v:w.compat-avg("compat"), t:`この3人との相性の良さ`},
+  ].filter(r=>r.v>0.3).sort((a,b)=>b.v-a.v);
+  lines.push(`トップ予想は<b>${escapeHtml(w.name)}</b>（${fmtPct(w.prob[0])}）。${reasons.length ? `決め手は${reasons[0].t}。` : ""}`);
+  lines.push(gap < 0.03 ? `${escapeHtml(second.name)}（${fmtPct(second.prob[0])}）との差はわずかで、混戦の予想。` : `対抗は${escapeHtml(second.name)}（${fmtPct(second.prob[0])}）。`);
+  const hot = res.players.filter(p=>p!==w && p.rn>=3 && p.formRaw>=PREDICT_FORM_TH).sort((a,b)=>b.formRaw-a.formRaw)[0];
+  if(hot) lines.push(`${escapeHtml(hot.name)}は直近${hot.rn}半荘で平均${fmtPt(hot.rmean)}ptと好調。`);
+  const cold = res.players.filter(p=>p.rn>=3 && p.formRaw<=-PREDICT_FORM_TH).sort((a,b)=>a.formRaw-b.formRaw)[0];
+  if(cold) lines.push(`${escapeHtml(cold.name)}は直近${cold.rn}半荘で平均${fmtPt(cold.rmean)}ptと、やや不調。`);
+  let best = null;
+  res.players.forEach((p,a)=>res.players.forEach((q,b)=>{
+    const x = res.h2h[a][b];
+    if(x && x.diff>0 && x.count>=PREDICT_COMPAT_MIN && (!best || x.diff>best.diff)) best = {a:p.name, b:q.name, ...x};
+  }));
+  if(best) lines.push(`相性では${escapeHtml(best.a)}が${escapeHtml(best.b)}に強い（同卓${best.count}回で平均${fmtPt(best.diff)}pt差）。`);
+  lines.push(res.fourCount ? `この4人がそろった対局は${res.fourCount}半荘。` : `この4人がそろった対局はまだありません。`);
+  return {lines, verdict: gap>=0.08 ? "本命" : gap>=0.03 ? "やや優勢" : "混戦"};
+}
+function predictDivBar(v, scale){
+  const w = Math.min(50, Math.abs(v)/scale*50);
+  const color = v>=0 ? "var(--green)" : "var(--red)";
+  return `<div class="pd-div" aria-hidden="true"><i style="${v>=0?`left:50%`:`right:50%`}; width:${w.toFixed(1)}%; background:${color};"></i></div>`;
+}
+function renderPredictSection(stats){
+  const allNames = stats.map(s=>s.name);
+  if(state.predictTargets===null) state.predictTargets = predictDefaultTargets(stats);
+  else state.predictTargets = state.predictTargets.filter(n=>allNames.includes(n));
+  const targets = state.predictTargets, full = targets.length>=4;
+  const chips = stats.slice().sort((a,b)=>b.hanchanRankedCount-a.hanchanRankedCount).map(s=>{
+    const on = targets.includes(s.name), dis = full && !on;
+    return `<label class="chip roster-chip target-chip ${on?'on':''} ${dis?'is-disabled':''}">
+      <input type="checkbox" data-predict-toggle="${escapeAttr(s.name)}" ${on?'checked':''} ${dis?'disabled':''}>${escapeHtml(s.name)}<span class="chip-n">${s.hanchanRankedCount}半荘</span></label>`;
+  }).join("");
+  const pick = `<div class="card">
+    <div class="target-select">
+      <span class="chip-bar-label">対局者<small>4人を選択（${targets.length}／4）</small></span>
+      <div class="chip-row">${chips}</div>
+      <div class="pd-pick-tools"><button type="button" class="tool-btn small" data-predict-latest>直近の卓のメンバー</button>${targets.length?`<button type="button" class="chip-clear-btn" data-predict-clear>選択をクリア</button>`:""}</div>
+    </div>
+  </div>`;
+  if(!full) return pick + `<div class="card"><div class="empty">あと${4-targets.length}人選ぶと、予想を表示します。</div></div>`;
+
+  const res = computePrediction(targets);
+  const P = res.players;
+  const order = P.slice().sort((a,b)=>a.expRank-b.expRank);
+  const w = order[0];
+  const cm = predictComments(res);
+  const probRow = (p,i)=>{
+    const segs = p.prob.map((q,k)=>`<span class="pd-p${k+1}" style="width:${(q*100).toFixed(2)}%;" title="${k+1}着 ${fmtPct(q)}">${q>=0.13?`${Math.round(q*100)}%`:""}</span>`).join("");
+    return `<div class="pd-row">
+      <div class="pd-rank ${i===0?'r1':''}">${i+1}<small>位</small></div>
+      <div class="pd-who">${myTile(p.name,"sm")}<span>${escapeHtml(p.name)}</span></div>
+      <div class="pd-probbar" role="img" aria-label="${escapeAttr(p.name)}の着順確率 ${p.prob.map((q,k)=>`${k+1}着${fmtPct(q)}`).join(" ")}">${segs}</div>
+      <div class="pd-exp">${p.expRank.toFixed(2)}<small>期待順位</small></div>
+    </div>`;
+  };
+  const result = `
+    <div class="hero-head">予想<small>選んだ4人で打ったら、誰が勝つか</small></div>
+    <div class="card pd-result">
+      <div class="pd-verdict">
+        ${myTile(w.name,"lg")}
+        <div><div class="pd-crown">予想トップ</div><div class="pd-win-name">${escapeHtml(w.name)}</div><span class="pd-tag">${cm.verdict}</span></div>
+        <div class="pd-win-prob"><b data-countup="${w.prob[0]*100}" data-dec="1" data-suffix="%">${fmtPct(w.prob[0])}</b><small>トップ確率</small></div>
+      </div>
+      <div class="pd-ai"><span class="pd-ai-label">AIの見立て</span><ul>${cm.lines.map(l=>`<li>${l}</li>`).join("")}</ul></div>
+      <div class="pd-rows">${order.map(probRow).join("")}</div>
+      <div class="pd-legend"><span><i class="pd-p1"></i>1着</span><span><i class="pd-p2"></i>2着</span><span><i class="pd-p3"></i>3着</span><span><i class="pd-p4"></i>4着</span><span>の確率（左から）</span></div>
+    </div>`;
+
+  // 実績の地力
+  const baseScale = Math.max(10, ...P.map(p=>Math.abs(p.mean)));
+  const baseRows = P.slice().sort((a,b)=>b.base-a.base).map(p=>`
+    <div class="pd-frow">
+      <div class="pd-frow-top">${myTile(p.name,"xs")}<span>${escapeHtml(p.name)}</span><span class="v ${p.mean>=0?'pd-pos':'pd-neg'}">${p.n?fmtPt(p.mean):"－"}<small>pt／半荘</small></span></div>
+      ${predictDivBar(p.mean, baseScale)}
+      <div class="pd-sub">${p.n ? `${p.n}半荘・平均${fmtAvg(p.avgRank)}位・トップ率${fmtPct(p.top)}` : "期間内の確定済み半荘なし"}</div>
+    </div>`).join("");
+  // 直近の調子
+  const formRows = P.slice().sort((a,b)=>b.formRaw-a.formRaw).map(p=>{
+    const tag = !p.rn ? "" : p.formRaw>=PREDICT_FORM_TH ? `<span class="pd-form hot">▲ 好調</span>` : p.formRaw<=-PREDICT_FORM_TH ? `<span class="pd-form cold">▼ 不調</span>` : `<span class="pd-form flat">平常</span>`;
+    const tiles = p.recent.map(x=>`<i class="r${x.rank}">${x.rank}</i>`).join("");
+    return `<div class="pd-frow">
+      <div class="pd-frow-top">${myTile(p.name,"xs")}<span>${escapeHtml(p.name)}</span>${tag}<span class="v ${p.rmean>=0?'pd-pos':'pd-neg'}">${p.rn?fmtPt(p.rmean):"－"}<small>pt／半荘</small></span></div>
+      ${p.rn ? `<div class="seat-hist" aria-label="直近の着順（左が古い）">${tiles}</div>` : ""}
+      <div class="pd-sub">${p.rn ? `直近${p.rn}半荘の平均（通算${fmtPt(p.mean)}pt）` : "記録なし"}</div>
+    </div>`;
+  }).join("");
+  // 同卓の相性（行の人から見た、列の人との平均pt差）
+  const mxHead = P.map(p=>`<th>${escapeHtml(p.name)}</th>`).join("");
+  const mxRows = P.map((p,a)=>`<tr><td class="col-name"><span class="pd-mx-name">${myTile(p.name,"xs")}${escapeHtml(p.name)}</span></td>${P.map((q,b)=>{
+    if(a===b) return `<td class="pd-self">－</td>`;
+    const x = res.h2h[a][b];
+    if(!x) return `<td class="pd-none">－<small>同卓なし</small></td>`;
+    return `<td class="${x.diff>=0?'pd-pos':'pd-neg'}" style="background:${x.diff>=0?'rgba(20,107,76,':'rgba(184,50,42,'}${(0.05+0.25*Math.min(1,Math.abs(x.diff)/30)).toFixed(3)});">${fmtPt(x.diff)}<small>${x.count}回</small></td>`;
+  }).join("")}</tr>`).join("");
+  const fourLine = res.fourCount
+    ? `この4人がそろった対局：${res.fourCount}半荘（平均順位 ${P.map(p=>`${escapeHtml(p.name)} ${fmtAvg(p.fourRanks.reduce((s,r)=>s+r,0)/p.fourRanks.length)}`).join("・")}）`
+    : "この4人がそろった対局はまだありません。";
+  const factors = `
+    <div class="hero-head">予想の材料</div>
+    <div class="pd-factors">
+      <div class="card"><div class="pd-fhead"><h3>実績の地力</h3><small>期間内の通算 平均pt</small></div>${baseRows}</div>
+      <div class="card"><div class="pd-fhead"><h3>直近の調子</h3><small>直近${PREDICT_RECENT_N}半荘の着順と平均pt</small></div>${formRows}</div>
+      <div class="card"><div class="pd-fhead"><h3>同卓の相性</h3><small>行の人から見た平均pt差</small></div>
+        <div class="table-scroll"><table class="stat-mini-table pd-mx"><tr><th class="col-name"></th>${mxHead}</tr>${mxRows}</table></div>
+        <div class="note">${fourLine}</div>
+      </div>
+    </div>`;
+  // 予想の内訳
+  const sumRows = order.map(p=>`<tr><td class="col-name"><span class="pd-mx-name">${myTile(p.name,"xs")}${escapeHtml(p.name)}</span></td>
+    <td>${fmtPt(p.base)}</td><td>${fmtPt(p.form)}</td><td>${fmtPt(p.compat)}</td><td><b>${fmtPt(p.score)}</b></td>
+    ${p.prob.map(q=>`<td>${fmtPct(q)}</td>`).join("")}</tr>`).join("");
+  const summary = `
+    <div class="card">
+      <div class="card-title" style="margin-top:0;">予想の内訳<small>単位：pt／半荘</small></div>
+      <div class="table-scroll"><table class="stat-mini-table pd-mx pd-sum">
+        <tr><th class="col-name">選手</th><th>地力</th><th>調子</th><th>相性</th><th>予想値</th><th>1着</th><th>2着</th><th>3着</th><th>4着</th></tr>
+        ${sumRows}
+      </table></div>
+      <div class="note">予想値＝地力＋調子＋相性。これに1半荘ぶんのブレ（±${Math.round(res.sigma)}pt）を加えて${(PREDICT_SIMS/10000)}万回シミュレーションし、着順の確率を出しています。半荘数・同卓回数が少ないほど、地力・調子・相性は0に寄せて割り引きます。期間はサイドバーの絞り込みと連動します。</div>
+    </div>`;
+  return pick + result + factors + summary;
+}
+
 // ---------- 選択チップの共通操作 ----------
 function toggleChip(name){
   const idx = state.chips.indexOf(name);
@@ -3245,6 +3548,17 @@ function bindEvents(stats){
       render();
     });
   });
+  app.querySelectorAll("[data-predict-toggle]").forEach(cb=>{
+    cb.addEventListener("change", ()=>{
+      const name = cb.dataset.predictToggle, idx = state.predictTargets.indexOf(name);
+      if(idx>=0) state.predictTargets.splice(idx,1); else if(state.predictTargets.length<4) state.predictTargets.push(name);
+      render._countupNext = true; render();
+    });
+  });
+  const pLatest = app.querySelector("[data-predict-latest]");
+  if(pLatest) pLatest.addEventListener("click", ()=>{ state.predictTargets = predictDefaultTargets(stats); render._countupNext = true; render(); });
+  const pClear = app.querySelector("[data-predict-clear]");
+  if(pClear) pClear.addEventListener("click", ()=>{ state.predictTargets = []; render(); });
   app.querySelectorAll("[data-houjuumatrix-mode]").forEach(btn=>{
     btn.addEventListener("click", ()=>{ state.houjuuMatrixMode = btn.dataset.houjuumatrixMode; render(); });
   });
