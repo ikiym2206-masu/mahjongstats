@@ -815,6 +815,20 @@
   .pd-style{flex:none; padding:1px 7px; border-radius:4px; font-size:10.5px; font-weight:700; white-space:nowrap; color:#fff;}
   .pd-style.atk{background:#c4621a;} .pd-style.dfn{background:#2a66b8;} .pd-style.mid{color:var(--ink-sub); background:var(--recess);}
   .pd-style-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); column-gap:28px;}
+  .pd-scenes{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; counter-reset:sc;}
+  .pd-scene{position:relative; padding:12px 14px 12px; border-radius:10px; background:#fbf8ef; box-shadow:inset 0 0 0 1px var(--rule);}
+  .pd-scene:not(:last-child)::after{content:"▶"; position:absolute; right:-12px; top:50%; transform:translateY(-50%); font-size:10px; color:var(--tile-back); z-index:1;}
+  .pd-scene:last-child{background:linear-gradient(180deg,#fff8e6,#f6ecd0); box-shadow:inset 0 0 0 1.5px rgba(201,154,62,.6);}
+  .pd-scene-label{display:flex; align-items:baseline; gap:8px;}
+  .pd-scene-label b{font-family:var(--serif); font-size:17px; letter-spacing:.1em; color:var(--green);}
+  .pd-scene:last-child .pd-scene-label b{color:#8a6114;}
+  .pd-scene-label small{font-size:9px; font-weight:700; letter-spacing:.24em; color:var(--ink-sub);}
+  .pd-scene-who{display:flex; align-items:center; gap:10px; margin:10px 0 8px; font-size:17px; font-weight:700; letter-spacing:.06em;}
+  .pd-scene-head{font-size:13px; font-weight:700; color:var(--ink); line-height:1.5;}
+  .pd-scene-sub{margin-top:2px; font-size:11px; color:var(--ink-sub); font-variant-numeric:tabular-nums;}
+  .pd-wild{margin-top:14px; padding-top:12px; border-top:1px dashed rgba(125,118,98,.35); font-size:13px; color:var(--ink);}
+  .pd-wild b{display:inline-block; margin-right:10px; padding:1px 8px; border-radius:4px; font-size:10.5px; letter-spacing:.08em; color:#fff; background:#c4621a;}
+  @media (max-width:760px){ .pd-scenes{grid-template-columns:1fr 1fr;} .pd-scene:nth-child(2)::after{display:none;} }
   .pd-type{flex:none; padding:1px 7px; border-radius:4px; font-size:10.5px; font-weight:700; letter-spacing:.02em; color:#8a6114; background:rgba(201,154,62,.16); box-shadow:inset 0 0 0 1px rgba(201,154,62,.4); white-space:nowrap;}
   .pd-who{grid-area:who; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:14.5px; font-weight:700; letter-spacing:.04em; min-width:0;}
   .pd-probbar{grid-area:bar; display:flex; height:26px; border-radius:7px; overflow:hidden; box-shadow:inset 0 0 0 1px var(--rule);}
@@ -3287,13 +3301,14 @@ function computePrediction(names){
   // 打ち筋の型 → 着順のブレ幅：攻撃型・放銃率が高いほど大きく、守備型・和了率が高いほど小さく。
   const stylePool = predictStylePool();
   P.forEach(p=>{
-    p.type = predictType(p);
     p.style = predictStyle(p.name, stylePool);
     const st = p.style;
     p.vol = st.type ? Math.max(-2, Math.min(2, PREDICT_VOL_ATK*st.score + PREDICT_VOL_HOUJUU*st.zh - PREDICT_VOL_AGARI*st.za)) : 0;
     p.volMult = Math.exp(PREDICT_VOL_W*p.vol);
     p.sigma = sigma*p.volMult;
   });
+  const phase = predictPhaseStats();
+  predictAssignRoles(P, stylePool, phase);
   // シミュレーション：各自の予想値に、その人のブレ幅（標準偏差＝sigma×ブレ幅の倍率）の正規分布を足して着順を決める
   const rng = mulberry32(hashStr(names.join("|") + "|" + h.tables.length + "|" + h.pool.length));
   const cnt = P.map(()=>[0,0,0,0]), v = P.map(()=>0);
@@ -3347,16 +3362,60 @@ function predictStyle(name, pool){
   const za = Math.max(-2, Math.min(2, z("agariRate",pool.agari))), zh = Math.max(-2, Math.min(2, z("houjuuRate",pool.houjuu)));
   return {score, type, za, zh, agariRate:s.agariRate, houjuuRate:s.houjuuRate, riichiRate:s.riichiRate, kyoku:s.kyokuCount};
 }
-// 着順の個性：実績の1〜4着の割合から型の名前を付ける（半荘数10未満は判定しない）
-function predictType(p){
-  if(p.n<10) return null;
-  const t = p.rankCnt[0]/p.n, r = (p.rankCnt[0]+p.rankCnt[1])/p.n, l = p.rankCnt[3]/p.n;
-  if(t>=0.29 && l>=0.27) return {name:"トップかラスか型", desc:"トップもラスも多い大振りタイプ"};
-  if(t>=0.29) return {name:"トップ量産型", desc:`トップ率${fmtPct(t)}`};
-  if(r>=0.52) return {name:"連対キープ型", desc:`連対率${fmtPct(r)}`};
-  if(l<=0.21) return {name:"ラス回避型", desc:`ラス率${fmtPct(l)}`};
-  if(l>=0.29) return {name:"波乱万丈型", desc:"浮き沈みの大きい、記憶に残る半荘が多い"};
-  return {name:"バランス型", desc:"着順の偏りが少ない"};
+// ---- キャラ（4人それぞれに、重ならない「らしさ」を1つずつ割り当てる。エンタメ重視の表示用で、確率の計算には使わない） ----
+// 場面別スタッツ：東場・南場・オーラス（南4局）の和了率。期間・曜日フィルタ内、チョンボ・結果のみ入力の局は除く。
+function predictPhaseStats(){
+  const m = new Map();
+  const get = n=>{ if(!m.has(n)) m.set(n, {e:{k:0,a:0}, s:{k:0,a:0}, o:{k:0,a:0}}); return m.get(n); };
+  (state.raw.records||[]).forEach(r=>{
+    if(!passesFilters(r.date) || r.resultType==="chombo" || r.resultType==="resultonly") return;
+    const ph = /^東/.test(r.kyoku||"") ? "e" : /^南/.test(r.kyoku||"") ? "s" : null;
+    if(!ph) return;
+    const names = namesForHanchan(r.date, r.hanchanNo);
+    r.stats.forEach((st,i)=>{
+      const n = names[i]; if(!n || !st) return;
+      const ag = (st[K_TSUMO]===1 || st[K_RON]===1) ? 1 : 0, x = get(n);
+      x[ph].k++; x[ph].a += ag;
+      if(r.kyoku==="南4"){ x.o.k++; x.o.a += ag; }
+    });
+  });
+  return m;
+}
+const PREDICT_ROLES = [
+  {id:"top",    name:"トップ量産型",   desc:"勝つときは一番上まで駆け上がる", val:c=>c.top},
+  {id:"rentai", name:"連対キープ型",   desc:"気づけば2着以内にいる",           val:c=>c.rentai},
+  {id:"avoid",  name:"ラス回避型",     desc:"最後まで沈まない粘り腰",         val:c=>-c.last},
+  {id:"drama",  name:"波乱万丈型",     desc:"トップかラスかの大勝負",          val:c=>c.top+c.last},
+  {id:"east",   name:"東場ダッシュ型", desc:"開局からアクセル全開",            val:c=>c.east},
+  {id:"south",  name:"南場の逆襲型",   desc:"後半になるほど手が付けられない",  val:c=>c.south-c.east},
+  {id:"oya",    name:"親番爆発型",     desc:"親で連荘を積み上げる",            val:c=>c.renchan},
+  {id:"wall",   name:"鉄壁型",         desc:"めったに振り込まない",            val:c=>-c.houjuu},
+  {id:"riichi", name:"一撃必殺型",     desc:"リーチをかけたら仕留める",        val:c=>c.riichiAgari},
+  {id:"speed",  name:"スピード型",     desc:"鳴いて最速でアガりに向かう",      val:c=>c.fuuroAgari},
+];
+// 各キャラの指標を、局数の多い選手全体の平均・標準偏差で比べ、4人の中で「いちばん目立つ人×キャラ」から順に重ならないよう割り当てる
+function predictAssignRoles(P, pool, phase){
+  const feat = name=>{
+    const s = pool && pool.byName.get(name), ph = phase.get(name), n = s ? s.hanchanRankedCount : 0;
+    if(!s || n<10 || s.kyokuCount<10) return null;
+    const rk = [s.topCount, s.secondCount, s.thirdCount, s.lastCount];
+    return {top:rk[0]/n, rentai:(rk[0]+rk[1])/n, last:rk[3]/n, houjuu:s.houjuuRate, renchan:s.oyaRenchanRate,
+      riichiAgari:s.riichiAgariRate, fuuroAgari:s.fuuroAgariRate,
+      east: ph && ph.e.k ? ph.e.a/ph.e.k : s.agariRate, south: ph && ph.s.k ? ph.s.a/ph.s.k : s.agariRate,
+      eastK: ph ? ph.e.k : 0, southK: ph ? ph.s.k : 0, oyaK: s.oyaKyoku};
+  };
+  P.forEach(p=>{ p.feat = feat(p.name); p.role = null; });
+  const base = pool ? Array.from(pool.byName.keys()).map(feat).filter(Boolean) : [];
+  const ms = PREDICT_ROLES.map(r=>{ const v = base.map(r.val); const m = v.length ? v.reduce((a,x)=>a+x,0)/v.length : 0;
+    const sd = v.length ? Math.sqrt(v.reduce((a,x)=>a+(x-m)*(x-m),0)/v.length) : 1; return {m, sd: sd>1e-9 ? sd : 1}; });
+  const cands = [];
+  P.forEach(p=>{ if(!p.feat) return; PREDICT_ROLES.forEach((r,j)=>{
+    if(r.id==="oya" && p.feat.oyaK<8) return;
+    cands.push({p, r, z:(r.val(p.feat)-ms[j].m)/ms[j].sd});
+  }); });
+  cands.sort((a,b)=>b.z-a.z);
+  const usedR = new Set();
+  cands.forEach(c=>{ if(c.p.role || usedR.has(c.r.id)) return; c.p.role = c.r; usedR.add(c.r.id); });
 }
 // 初期の4人：期間内でいちばん新しい確定済み半荘のメンバー（いなければ半荘数の多い4人）
 function predictDefaultTargets(stats){
@@ -3400,8 +3459,8 @@ function predictComments(res){
   else if(atk.length) lines.push(`攻撃型の${escapeHtml(atk[0].name)}がトップかラスかの大勝負を仕掛けそう。`);
   else if(dfn.length>=2) lines.push(`守備型の${dfn.map(p=>escapeHtml(p.name)).join("・")}がそろう、我慢比べの卓。`);
   else if(dfn.length) lines.push(`守備型の${escapeHtml(dfn[0].name)}は、しぶとく連対をもぎ取りに来る。`);
-  const typed = res.players.filter(p=>p.type);
-  if(typed.length) lines.push(`着順の個性は、${typed.map(p=>`${escapeHtml(p.name)}＝${p.type.name}`).join("、")}。`);
+  const roled = res.players.filter(p=>p.role);
+  if(roled.length) lines.push(`今日のキャラは、${roled.map(p=>`${escapeHtml(p.name)}＝${p.role.name}`).join("、")}。`);
   lines.push(res.fourCount ? `この4人がそろった対局は${res.fourCount}半荘。` : `この4人がそろった対局はまだありません。`);
   return {lines, verdict: gap>=0.08 ? "本命" : gap>=0.03 ? "やや優勢" : "混戦"};
 }
@@ -3438,7 +3497,7 @@ function renderPredictSection(stats){
     const segs = p.prob.map((q,k)=>`<span class="pd-p${k+1}" style="width:${(q*100).toFixed(2)}%;" title="${k+1}着 ${fmtPct(q)}">${q>=0.13?`${Math.round(q*100)}%`:""}</span>`).join("");
     return `<div class="pd-row">
       <div class="pd-rank ${i===0?'r1':''}">${i+1}<small>位</small></div>
-      <div class="pd-who">${myTile(p.name,"sm")}<span>${escapeHtml(p.name)}</span>${p.type ? `<span class="pd-type" title="${escapeAttr(p.type.desc)}">${escapeHtml(p.type.name)}</span>` : ""}${p.style && (p.style.type==="攻撃型"||p.style.type==="守備型") ? `<span class="pd-style ${p.style.type==="攻撃型"?"atk":"dfn"}">${p.style.type}</span>` : ""}</div>
+      <div class="pd-who">${myTile(p.name,"sm")}<span>${escapeHtml(p.name)}</span>${p.role ? `<span class="pd-type" title="${escapeAttr(p.role.desc)}">${escapeHtml(p.role.name)}</span>` : ""}${p.style && (p.style.type==="攻撃型"||p.style.type==="守備型") ? `<span class="pd-style ${p.style.type==="攻撃型"?"atk":"dfn"}">${p.style.type}</span>` : ""}</div>
       <div class="pd-probbar" role="img" aria-label="${escapeAttr(p.name)}の着順確率 ${p.prob.map((q,k)=>`${k+1}着${fmtPct(q)}`).join(" ")}">${segs}</div>
       <div class="pd-exp">${p.expRank.toFixed(2)}<small>期待順位</small></div>
     </div>`;
@@ -3497,6 +3556,31 @@ function renderPredictSection(stats){
   const fourLine = res.fourCount
     ? `この4人がそろった対局：${res.fourCount}半荘（平均順位 ${P.map(p=>`${escapeHtml(p.name)} ${fmtAvg(p.fourRanks.reduce((s,r)=>s+r,0)/p.fourRanks.length)}`).join("・")}）`
     : "この4人がそろった対局はまだありません。";
+  // 展開予想：東場→親番→南場→オーラスの各場面で、主役になりそうな人を（なるべく別の人になるよう）選ぶ
+  const usedN = new Set();
+  // その場面のキャラを割り当てられた人がいれば、その人を主役にする
+  const pickBy = (fn, ok, roleId)=>{ const byRole = P.find(p=>p.role && p.role.id===roleId && !usedN.has(p.name)); if(byRole){ usedN.add(byRole.name); return byRole; }
+    const c = P.filter(p=>p.feat && (!ok || ok(p))).sort((a,b)=>fn(b)-fn(a)); if(!c.length) return null;
+    const best = c.find(p=>!usedN.has(p.name)) || c[0]; usedN.add(best.name); return best; };
+  const sceneEast = pickBy(p=>p.feat.east, p=>p.feat.eastK>=20, "east");
+  const sceneOya = pickBy(p=>p.feat.renchan, p=>p.feat.oyaK>=8, "oya");
+  const sceneSouth = pickBy(p=>p.feat.south-p.feat.east, p=>p.feat.southK>=20, "south");
+  const wild = P.filter(p=>p.style && p.style.type && p!==w).slice().sort((a,b)=>b.vol-a.vol)[0]; // 予想トップ以外で、いちばん振れ幅の大きい人
+  const scene = (label, en, p, head, sub)=> p ? `<div class="pd-scene">
+      <div class="pd-scene-label"><b>${label}</b><small>${en}</small></div>
+      <div class="pd-scene-who">${myTile(p.name,"md")}<span>${escapeHtml(p.name)}</span></div>
+      <div class="pd-scene-head">${head}</div><div class="pd-scene-sub">${sub}</div></div>` : "";
+  const scenes = [
+    scene("東場", "OPENING", sceneEast, "開局から先制パンチ", sceneEast ? `東場の和了率${fmtPct0(sceneEast.feat.east)}` : ""),
+    scene("親番", "DEALER", sceneOya, "親番で連荘を積み上げる", sceneOya ? `連荘率${fmtPct0(sceneOya.feat.renchan)}` : ""),
+    scene("南場", "COMEBACK", sceneSouth, sceneSouth && sceneSouth.feat.south>=sceneSouth.feat.east ? "南場で一気に追い上げる" : "南場も手堅くまとめる", sceneSouth ? `南場の和了率${fmtPct0(sceneSouth.feat.south)}（東場${fmtPct0(sceneSouth.feat.east)}）` : ""),
+    scene("オーラス", "FINALE", w, "最後に笑うのは", `トップ確率${fmtPct(w.prob[0])}`),
+  ].join("");
+  const tenkai = scenes ? `
+    <div class="hero-head">展開予想<small>この半荘、こう動く</small></div>
+    <div class="card pd-scenes-card"><div class="pd-scenes">${scenes}</div>
+      ${wild && wild.vol>=0.5 ? `<div class="pd-wild"><b>波乱の目</b>${escapeHtml(wild.name)}の一打が、卓を大きく揺らしそう</div>` : ""}
+    </div>` : "";
   const factors = `
     <div class="hero-head">予想の材料</div>
     <div class="pd-factors">
@@ -3521,7 +3605,7 @@ function renderPredictSection(stats){
       </table></div>
       <div class="note">予想値＝地力＋調子＋相性（相性は強め）と各自のブレ幅で${(PREDICT_SIMS/10000)}万回シミュレーションした確率に、実績の着順分布（25%からのずれを${PREDICT_HIST_AMP}倍に強調）を${Math.round(PREDICT_HIST_W*10)}割混ぜ、ブレ幅で傾けて、4人の合計がそろうよう整えたものが1〜4着の確率です。期間はサイドバーの絞り込みと連動します。</div>
     </div>`;
-  return pick + result + factors + summary;
+  return pick + result + tenkai + factors + summary;
 }
 
 // ---------- render: ⑧打ち筋マップ ----------
