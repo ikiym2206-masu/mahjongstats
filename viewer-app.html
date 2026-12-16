@@ -829,6 +829,21 @@
   .pd-wild{margin-top:14px; padding-top:12px; border-top:1px dashed rgba(125,118,98,.35); font-size:13px; color:var(--ink);}
   .pd-wild b{display:inline-block; margin-right:10px; padding:1px 8px; border-radius:4px; font-size:10.5px; letter-spacing:.08em; color:#fff; background:#c4621a;}
   @media (max-width:760px){ .pd-scenes{grid-template-columns:1fr 1fr;} .pd-scene:nth-child(2)::after{display:none;} }
+  .pd-hj{color:var(--ink-sub);}
+  .pd-hj.is-foe{color:var(--red); font-weight:700 !important;}
+  .pd-foes{list-style:none; margin:12px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr)); gap:6px 20px; font-size:13px;}
+  .pd-foes li{display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px;}
+  .pd-foes li b{font-weight:700;}
+  .pd-foes li span{font-size:11px; color:var(--ink-sub); margin-left:4px;}
+  .dr-review{margin:22px auto 4px; max-width:820px; padding:18px 22px 14px; border-radius:12px; background:radial-gradient(140% 90% at 50% -20%, #fff8e6 0%, transparent 60%), #fbf8ef; box-shadow:inset 0 0 0 1px rgba(201,154,62,.5);}
+  .dr-eyebrow{font-size:10.5px; font-weight:700; letter-spacing:.3em; color:#8a6114;}
+  .dr-head{margin:6px 0 10px; font-family:var(--serif); font-size:24px; font-weight:700; letter-spacing:.06em; line-height:1.35; color:var(--ink);}
+  .dr-items{list-style:none; margin:0; padding:0;}
+  .dr-items li{display:flex; align-items:baseline; gap:10px; padding:7px 0; border-top:1px dashed rgba(125,118,98,.3); font-size:13.5px; line-height:1.55;}
+  .dr-items b{flex:none; min-width:76px; text-align:center; padding:1px 8px; border-radius:4px; font-size:11px; letter-spacing:.06em; color:#fff; background:var(--green);}
+  .dr-items li:first-child b{background:linear-gradient(180deg,#d8ab4c,#a87c2c);}
+  .dr-items li:last-child b{background:#6a4f93;}
+  @media (max-width:600px){ .dr-head{font-size:20px;} .dr-review{padding:14px 14px 10px;} }
   .pd-type{flex:none; padding:1px 7px; border-radius:4px; font-size:10.5px; font-weight:700; letter-spacing:.02em; color:#8a6114; background:rgba(201,154,62,.16); box-shadow:inset 0 0 0 1px rgba(201,154,62,.4); white-space:nowrap;}
   .pd-who{grid-area:who; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:14.5px; font-weight:700; letter-spacing:.04em; min-width:0;}
   .pd-probbar{grid-area:bar; display:flex; height:26px; border-radius:7px; overflow:hidden; box-shadow:inset 0 0 0 1px var(--rule);}
@@ -3071,12 +3086,67 @@ function computeDayTable(date){
     hc++;
     const names = namesForHanchan(g.date, g.hanchanNo), ranks = state.raw.ranks[key]||[], pts = state.raw.finalPoints[key]||[];
     names.forEach((n,i)=>{
-      if(!per.has(n)) per.set(n,{name:n, n:0, pt:0, ranks:[0,0,0,0], hist:[]});
+      if(!per.has(n)) per.set(n,{name:n, n:0, pt:0, ranks:[0,0,0,0], hist:[], seq:[]});
       const p = per.get(n); p.n++; p.pt += (pts[i]||0); if(ranks[i]) p.ranks[ranks[i]-1]++; p.hist.push(ranks[i]||0);
+      p.seq.push({no:g.hanchanNo, idx:hc, rank:ranks[i]||0, pt:Number(pts[i])||0});
     });
   });
   const all = Array.from(per.values()).sort((a,b)=>b.n-a.n || b.pt-a.pt);
   return {hc, four: all.slice(0,4).sort((a,b)=>b.pt-a.pt), others: all.slice(4)};
+}
+// ⑥日別リザルトの総評：その日の記録から、見出し1本と短いトピックを自動で作る（ルールベース。エンタメ重視）
+function dayReview(date, d){
+  const four = d.four; if(four.length<2 || d.hc<1) return null;
+  const top = four[0], second = four[1], last = four[four.length-1];
+  const streak = (p, ok)=>{ let best = 0, cur = 0; p.seq.forEach(x=>{ cur = ok(x.rank) ? cur+1 : 0; best = Math.max(best, cur); }); return best; };
+  // 局の記録（その日の確定済み半荘・チョンボ／結果のみ入力を除く）
+  const st = new Map(four.map(p=>[p.name, {k:0, agari:0, houjuu:0, riichi:0}]));
+  (state.raw.records||[]).forEach(r=>{
+    if(r.date!==date || !state.raw.hanchanConfirmed[`${r.date}_${r.hanchanNo}`] || r.resultType==="chombo" || r.resultType==="resultonly") return;
+    namesForHanchan(r.date, r.hanchanNo).forEach((n,i)=>{ const x = st.get(n), s = r.stats[i]; if(!x || !s) return;
+      x.k++; x.agari += (s[K_TSUMO]===1 || s[K_RON]===1) ? 1 : 0; x.houjuu += s[K_HOUJUU]||0; x.riichi += s[K_RIICHI]||0; });
+  });
+  // 途中経過：半分を終えた時点の累計ptの順位
+  const half = Math.floor(d.hc/2);
+  const midRank = new Map();
+  if(half>=1){
+    const mid = four.map(p=>({p, v:p.seq.filter(x=>x.idx<=half).reduce((a,x)=>a+x.pt,0)})).sort((a,b)=>b.v-a.v);
+    mid.forEach((m,i)=>midRank.set(m.p.name, i+1));
+  }
+  const climb = four.map((p,i)=>({p, from:midRank.get(p.name)||i+1, to:i+1})).sort((a,b)=>(b.from-b.to)-(a.from-a.to))[0];
+  const topStreak = four.map(p=>({p, k:streak(p, r=>r===1)})).sort((a,b)=>b.k-a.k)[0];
+  const rentaiStreak = four.map(p=>({p, k:streak(p, r=>r===1||r===2)})).sort((a,b)=>b.k-a.k)[0];
+  const gap = top.pt - second.pt;
+  const N = s=>escapeHtml(s.name);
+  // 見出し
+  let head;
+  if(top.ranks[0]>=3 && top.ranks[0]>=Math.ceil(top.n*0.5)) head = `${N(top)}、${top.ranks[0]}トップの独壇場`;
+  else if(topStreak.k>=3) head = `${N(topStreak.p)}、怒涛の${topStreak.k}連続トップ`;
+  else if(d.hc>=4 && climb.to===1 && climb.from>=3) head = `${N(top)}、${climb.from}位からの大逆転劇`;
+  else if(gap<10) head = `${N(top)}、${N(second)}を${gap.toFixed(1)}pt差でかわす大接戦`;
+  else if(top.ranks[3]===0 && top.n>=3) head = `${N(top)}、ラスなしの完璧な一日`;
+  else head = `${N(top)}が堂々の逃げ切り`;
+  const items = [];
+  const avg = p=>p.n ? (p.ranks[0]+p.ranks[1]*2+p.ranks[2]*3+p.ranks[3]*4)/p.n : 0;
+  items.push({label:"MVP", text:`${N(top)}　合計${fmtPt(top.pt)}pt（トップ${top.ranks[0]}回・平均${avg(top).toFixed(2)}位）`});
+  const big = four.flatMap(p=>p.seq.map(x=>({p, ...x}))).sort((a,b)=>b.pt-a.pt)[0];
+  if(big && big.pt>0) items.push({label:"特大トップ", text:`第${big.no}半荘、${N(big.p)}の${fmtPt(big.pt)}pt`});
+  if(rentaiStreak.k>=3 && !(topStreak.k>=3 && rentaiStreak.p===topStreak.p)) items.push({label:"安定感", text:`${N(rentaiStreak.p)}が${rentaiStreak.k}半荘連続で連対`});
+  else if(topStreak.k>=2 && !/連続トップ/.test(head)) items.push({label:"連勝", text:`${N(topStreak.p)}が${topStreak.k}連続トップ`});
+  if(d.hc>=4 && climb.from-climb.to>=2 && !/逆転/.test(head)) items.push({label:"巻き返し", text:`${N(climb.p)}が後半に猛追、${climb.from}位から${climb.to}位へ`});
+  const sv = four.map(p=>({p, ...st.get(p.name)})).filter(x=>x.k>=8);
+  if(sv.length){
+    const ag = sv.slice().sort((a,b)=>b.agari-a.agari)[0];
+    if(ag.agari>0) items.push({label:"アガリ王", text:`${N(ag.p)}　${ag.agari}回のアガリ（${ag.k}局中）`});
+    const wall = sv.slice().sort((a,b)=>a.houjuu-b.houjuu)[0];
+    if(wall.houjuu<=1) items.push({label:"鉄壁", text:`${N(wall.p)}　放銃${wall.houjuu===0?"ゼロ":"わずか1回"}`});
+    else { const ri = sv.slice().sort((a,b)=>b.riichi-a.riichi)[0]; if(ri.riichi>0) items.push({label:"リーチ王", text:`${N(ri.p)}　${ri.riichi}回のリーチで卓を沸かせた`}); }
+  }
+  if(last!==top){
+    const cheer = last.ranks[0]>0 ? "トップを取る見せ場もあり" : (last.ranks[1]>0 ? "連対で意地を見せた" : "今日は我慢の一日");
+    items.push({label:"次回に期待", text:`${N(last)}は${cheer}。次回の巻き返しに注目`});
+  }
+  return {head, items};
 }
 function renderDayTableSection(){
   const days = tableDays();
@@ -3109,6 +3179,11 @@ function renderDayTableSection(){
       </div></div>
       ${seats}
     </div></div>
+    ${(()=>{ const rv = dayReview(state.tableDay, d); return rv ? `<div class="dr-review">
+      <div class="dr-eyebrow">本日の総評</div>
+      <div class="dr-head">${rv.head}</div>
+      <ul class="dr-items">${rv.items.map(it=>`<li><b>${escapeHtml(it.label)}</b><span>${it.text}</span></li>`).join("")}</ul>
+    </div>` : ""; })()}
     ${d.others.length ? `<div class="note">この日はほかに ${d.others.map(o=>escapeHtml(o.name)+"（"+o.n+"半荘）").join("、")} も参加（半荘数の多い4人を表示）</div>` : ""}
   </div>`;
 }
@@ -3332,7 +3407,10 @@ function computePrediction(names){
     M.forEach(row=>{ const r = row.reduce((a,x)=>a+x,0); for(let k=0;k<4;k++) row[k] /= r; });
   }
   P.forEach((p,i)=>{ p.prob = M[i]; p.expRank = p.prob.reduce((a,q,k)=>a+q*(k+1),0); });
-  return {players:P, h2h, sigma, fourCount};
+  // 放銃の相性（⑤放銃マトリクスと同じ集計）：行の人が列の人に放銃した回数と、2人が同卓した局数
+  const hm = computeHoujuuMatrix(), hco = computeHoujuuCoKyoku(new Set(names));
+  const hj = names.map(a=>names.map(b=>{ if(a===b) return null; const c = hm.get(a+"\t"+b)||0, k = hco.pair.get(a+"\t"+b)||0; return {count:c, kyoku:k, rate:k?c/k:0}; }));
+  return {players:P, h2h, hj, sigma, fourCount};
 }
 // 打ち筋の型：攻撃度＝0.4×z(和了率)＋0.4×z(放銃率)＋0.2×z(リーチ率)（基準は局数の多い選手全体の平均・標準偏差）。
 // 攻撃度と和了率・放銃率のzから「波乱度」を出し、着順のブレ幅に使う（computePrediction／predictSpread）。
@@ -3454,6 +3532,9 @@ function predictComments(res){
     if(x && x.diff>0 && x.count>=PREDICT_COMPAT_MIN && (!best || x.diff>best.diff)) best = {a:p.name, b:q.name, ...x};
   }));
   if(best) lines.push(`相性では${escapeHtml(best.a)}が${escapeHtml(best.b)}に強い（同卓${best.count}回で平均${fmtPt(best.diff)}pt差）。`);
+  let hjBest = null;
+  res.players.forEach((p,a)=>res.players.forEach((q,b)=>{ const x = res.hj && res.hj[a][b]; if(x && x.count>=3 && (!hjBest || x.rate>hjBest.rate)) hjBest = {a:p.name, b:q.name, ...x}; }));
+  if(hjBest) lines.push(`${escapeHtml(hjBest.a)}は${escapeHtml(hjBest.b)}に振り込みがち（放銃${hjBest.count}回）。この組み合わせが展開のカギ。`);
   const atk = res.players.filter(p=>p.style && p.style.type==="攻撃型").sort((a,b)=>b.style.score-a.style.score);
   const dfn = res.players.filter(p=>p.style && p.style.type==="守備型").sort((a,b)=>a.style.score-b.style.score);
   if(atk.length && dfn.length) lines.push(`見どころは、攻撃型の${atk.map(p=>escapeHtml(p.name)).join("・")}と守備型の${dfn.map(p=>escapeHtml(p.name)).join("・")}、どちらのペースで進むか。`);
@@ -3537,11 +3618,16 @@ function renderPredictSection(stats){
   }).join("");
   // 同卓の相性（行の人から見た、列の人との平均pt差）
   const mxHead = P.map(p=>`<th>${escapeHtml(p.name)}</th>`).join("");
+  // 天敵：その人が（同卓の局あたりで）いちばん多く放銃している相手（3回以上）
+  const enemy = P.map((p,a)=>{ let best = -1, br = 0; P.forEach((q,b)=>{ const x = res.hj[a][b]; if(x && x.count>=3 && x.rate>br){ br = x.rate; best = b; } }); return best; });
+  const foeLines = P.map((p,a)=>{ const b = enemy[a]; if(b<0) return ""; const x = res.hj[a][b];
+    return `<li>${myTile(p.name,"xs")}<b>${escapeHtml(p.name)}</b>の天敵は<b>${escapeHtml(P[b].name)}</b><span>放銃${x.count}回（同卓${x.kyoku}局で${(x.rate*100).toFixed(1)}%）</span></li>`; }).join("");
   const mxRows = P.map((p,a)=>`<tr><td class="col-name"><span class="pd-mx-name">${myTile(p.name,"xs")}${escapeHtml(p.name)}</span></td>${P.map((q,b)=>{
     if(a===b) return `<td class="pd-self">－</td>`;
     const x = res.h2h[a][b];
     if(!x) return `<td class="pd-none">－<small>同卓なし</small></td>`;
-    return `<td class="${x.diff>=0?'pd-pos':'pd-neg'}" style="background:${x.diff>=0?'rgba(20,107,76,':'rgba(184,50,42,'}${(0.05+0.25*Math.min(1,Math.abs(x.diff)/30)).toFixed(3)});">${fmtPt(x.diff)}<small>${x.count}回</small></td>`;
+    const hjx = res.hj[a][b], foe = enemy[a]===b;
+    return `<td class="${x.diff>=0?'pd-pos':'pd-neg'}" style="background:${x.diff>=0?'rgba(20,107,76,':'rgba(184,50,42,'}${(0.05+0.25*Math.min(1,Math.abs(x.diff)/30)).toFixed(3)});">${fmtPt(x.diff)}<small>同卓${x.count}回</small><small class="pd-hj ${foe?'is-foe':''}">${foe?'天敵 ':''}放銃${hjx?hjx.count:0}回</small></td>`;
   }).join("")}</tr>`).join("");
   const styleRows = P.slice().sort((a,b)=>b.vol-a.vol).map(p=>{
     const st = p.style;
@@ -3591,7 +3677,8 @@ function renderPredictSection(stats){
       <div class="card pd-wide"><div class="pd-fhead"><h3>打ち筋の型と着順のブレ幅</h3></div><div class="pd-style-grid">${styleRows}</div></div>
       <div class="card pd-wide"><div class="pd-fhead"><h3>同卓の相性</h3><small>行の人から見た平均pt差</small></div>
         <div class="table-scroll"><table class="stat-mini-table pd-mx"><tr><th class="col-name"></th>${mxHead}</tr>${mxRows}</table></div>
-        <div class="note">${fourLine}</div>
+        ${foeLines ? `<ul class="pd-foes">${foeLines}</ul>` : ""}
+        <div class="note">上段＝行の人から見た平均pt差、下段＝同卓回数と「行の人→列の人」への放銃回数（⑤放銃マトリクスと同じ集計）。${fourLine}</div>
       </div>
     </div>`;
   // 予想の内訳
