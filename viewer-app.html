@@ -877,6 +877,8 @@
   .map-svg{width:100%; height:auto; max-height:620px; display:block; margin:0 auto;}
   .map-svg text{font-family:var(--sans); font-variant-numeric:tabular-nums;}
   .card .map-table{max-width:640px;}
+  .map-tabs{display:flex; flex-wrap:wrap;}
+  .map-tabs .rankgrade-tab{padding:0 14px; font-size:12.5px;}
   .map-table td.map-type{font-weight:700; color:var(--green); text-align:left !important;}
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none !important; transition:none !important;}
@@ -3620,6 +3622,16 @@ const MAP_PRESETS = {
     quad:{tr:"決定力の鬼", tl:"リーチで仕留める", br:"鳴いて仕留める", bl:"伸びしろあり"}},
   risk:{label:"リスク管理", good:true, x:{key:"riichiHoujuuRate", label:"リーチ後放銃率", hint:"→ リーチ後に振り込まない", invert:true}, y:{key:"fuuroHoujuuRate", label:"副露後放銃率", hint:"↑ 鳴いた後に振り込まない", invert:true},
     quad:{tr:"安全運転", tl:"鳴きは慎重", br:"リーチは慎重", bl:"スリル派"}},
+  // need：その選手をマップに載せる条件（満たさない人は「データ不足」として表の下に名前を出す）。get：値を計算で求める軸
+  oyako:{label:"親番・子番", good:true, need:s=>s.oyaKyoku>=8 && s.koKyoku>=8, needLabel:"親・子の局が各8局以上（座席の記録がある半荘のみ）",
+    x:{key:"koAgariRate", label:"子の和了率", hint:"→ 子でアガる"}, y:{key:"oyaAgariRate", label:"親の和了率", hint:"↑ 親でアガる"},
+    quad:{tr:"親でも子でも", tl:"親番で本領発揮", br:"子でコツコツ", bl:"機をうかがう"}},
+  phase:{label:"東場・南場", good:true, phase:true, need:(s,ph)=>!!ph && ph.e.k>=20 && ph.s.k>=20, needLabel:"東場・南場とも20局以上",
+    x:{label:"東場の和了率", hint:"→ 東場で先制", get:(s,ph)=>ph.e.a/ph.e.k}, y:{label:"南場の和了率", hint:"↑ 南場で逆転", get:(s,ph)=>ph.s.a/ph.s.k},
+    quad:{tr:"東南フル稼働", tl:"南場の逆転劇", br:"東場の先制攻撃", bl:"じっくり型"}},
+  wave:{label:"着順の波", good:true, need:s=>s.hanchanRankedCount>=10, needLabel:"半荘10回以上",
+    x:{key:"top", label:"トップ率", hint:"→ トップが多い"}, y:{key:"last", label:"ラス率", hint:"↑ ラスが少ない", invert:true},
+    quad:{tr:"順風満帆", tl:"堅実派", br:"波乱万丈", bl:"雌伏の時"}},
 };
 const MAP_DEFAULT_MIN_SHARE = 0.3; // 初期選択：集計局数が最多の人の3割以上（称号と同じ考え方）
 function mapQuadrant(p, preset, ax, ay){
@@ -3642,18 +3654,23 @@ function renderMapSection(stats){
   }).join("");
   const tabs = Object.entries(MAP_PRESETS).map(([k,p])=>`<button type="button" role="tab" aria-selected="${state.mapPreset===k}" class="rankgrade-tab ${state.mapPreset===k?'active':''}" data-map-preset="${k}">${p.label}</button>`).join("");
   const head = `<div class="card">
-    <div class="rankgrade-tabs compare-tabs" role="tablist">${tabs}</div>
+    <div class="rankgrade-tabs map-tabs" role="tablist">${tabs}</div>
     <div class="target-select">
       <span class="chip-bar-label">表示する選手<small>初期表示は局数の多い人（最多の3割以上）。局数が少ないと位置がぶれやすい</small></span>
       <div class="chip-row">${chips}</div>
     </div>
   </div>`;
-  const sel = cand.filter(s=>targets.includes(s.name));
-  if(sel.length<2) return head + `<div class="card"><div class="empty">選手を2人以上選択してください。</div></div>`;
+  const phase = preset.phase ? predictPhaseStats() : null;
+  const chosen = cand.filter(s=>targets.includes(s.name));
+  const sel = preset.need ? chosen.filter(s=>preset.need(s, phase && phase.get(s.name))) : chosen;
+  const lacking = chosen.filter(s=>!sel.includes(s));
+  const lackNote = lacking.length ? `<div class="note">${lacking.map(s=>escapeHtml(s.name)).join("、")}は、データ不足のため表示していません（${escapeHtml(preset.needLabel)}）。</div>` : "";
+  if(sel.length<2) return head + `<div class="card"><div class="empty">このマップに載せられる選手が2人未満です。</div>${lackNote}</div>`;
 
   // 配置用の値（gx/gy：invertの軸は符号を反転）。表示する数値は元の率（vx/vy）
   const pts = sel.map(s=>{
-    const vx = s[preset.x.key]||0, vy = s[preset.y.key]||0;
+    const ph = phase && phase.get(s.name);
+    const vx = preset.x.get ? preset.x.get(s, ph) : (s[preset.x.key]||0), vy = preset.y.get ? preset.y.get(s, ph) : (s[preset.y.key]||0);
     return {name:s.name, vx, vy, gx: preset.x.invert ? -vx : vx, gy: preset.y.invert ? -vy : vy, k:s.kyokuCount};
   });
   const ax = pts.reduce((a,p)=>a+p.gx,0)/pts.length, ay = pts.reduce((a,p)=>a+p.gy,0)/pts.length;
@@ -3719,11 +3736,12 @@ function renderMapSection(stats){
     <td>${fmtPct(p.vx)}</td><td>${fmtPct(p.vy)}</td><td>${p.k}</td><td class="map-type">${escapeHtml(mapQuadrant(p, preset, ax, ay))}</td></tr>`).join("");
   return head + `<div class="card">
       ${svg}
-      <div class="note">点の大きさ＝集計局数。十字の線＝表示中の${pts.length}人の平均で、区画の名前はその平均と比べた型${preset.good ? "（緑の区画＝どちらも平均より良い側）" : "（良し悪しではなくスタイルの違い）"}。${preset.x.invert||preset.y.invert ? "放銃率の軸は低いほど良いので、良い方が上・右になるよう向きを反転しています。" : ""}</div>
+      <div class="note">点の大きさ＝集計局数。十字の線＝表示中の${pts.length}人の平均で、区画の名前はその平均と比べた型${preset.good ? "（緑の区画＝どちらも平均より良い側）" : "（良し悪しではなくスタイルの違い）"}。${preset.x.invert||preset.y.invert ? `${[preset.x,preset.y].filter(a=>a.invert).map(a=>a.label).join("・")}の軸は低いほど良いので、良い方が上・右になるよう向きを反転しています。` : ""}</div>
       <div class="table-scroll" style="margin-top:14px;"><table class="stat-mini-table pd-mx map-table">
         <tr><th class="col-name">選手</th><th>${escapeHtml(preset.x.label)}</th><th>${escapeHtml(preset.y.label)}</th><th>局数</th><th>型</th></tr>
         ${rows}
       </table></div>
+      ${lackNote}
     </div>`;
 }
 
